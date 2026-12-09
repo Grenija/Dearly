@@ -1,0 +1,8 @@
+node_modules/
+.env
+server/.env
+dist/
+client/dist/
+server/uploads/
+server/backups/
+*.log

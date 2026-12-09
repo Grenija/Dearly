@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#E8B8C8" />
+    <meta name="description" content="Dearly — Your life, beautifully remembered. Every little moment deserves a place to stay." />
+    <title>Dearly — Your life, beautifully remembered.</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('dearly_theme') || 'blush';
+          if (t === 'midnight') t = 'midnight-rose';
+          var darkThemes = ['midnight-rose', 'lavender-night', 'midnight-cocoa', 'forest-evening', 'vintage-plum', 'midnight-blue'];
+          var m = localStorage.getItem('dearly_theme_mode') || (darkThemes.indexOf(t) >= 0 ? 'dark' : 'light');
+          document.documentElement.setAttribute('data-theme', t);
+          document.documentElement.setAttribute('data-mode', m);
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  </head>
+  <body class="bg-cream text-cocoa antialiased selection:bg-blush selection:text-cocoa">
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

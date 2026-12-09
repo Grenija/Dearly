@@ -1,0 +1,18 @@
+{
+  "name": "Dearly — Your life, beautifully remembered",
+  "short_name": "Dearly",
+  "description": "Your personal digital sanctuary for diary pages, Polaroids, reading shelves, time capsules, and yearbooks.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFF9F5",
+  "theme_color": "#E8B8C8",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

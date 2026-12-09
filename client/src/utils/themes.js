@@ -1,0 +1,181 @@
+export const DEARLY_THEMES = [
+  {
+    id: 'blush',
+    mode: 'light',
+    name: 'Blush Pink',
+    description: 'Soft blush background, warm ivory cards, dusty rose accents & cocoa text',
+    bg: '#FDF2F6',
+    surface: '#FFF8F5',
+    card: '#FFFBF9',
+    accentSoft: '#F7D9E4',
+    accent: '#E2A8BC',
+    accentDeep: '#B9728C',
+    text: '#5D484E',
+  },
+  {
+    id: 'lavender',
+    mode: 'light',
+    name: 'Lavender Dream',
+    description: 'Pale lavender background, soft lilac cards, violet accents & plum text',
+    bg: '#F5EFFD',
+    surface: '#FAF6FF',
+    card: '#FDFAFF',
+    accentSoft: '#E5DAF8',
+    accent: '#C0A9EB',
+    accentDeep: '#8568BA',
+    text: '#473B59',
+  },
+  {
+    id: 'ivory',
+    mode: 'light',
+    name: 'Vanilla Cream',
+    description: 'Warm cream background, ivory cards, champagne accents & caramel details',
+    bg: '#FBF4EA',
+    surface: '#FFFDF8',
+    card: '#FFFDF9',
+    accentSoft: '#F3E2D0',
+    accent: '#D9B69A',
+    accentDeep: '#A6785B',
+    text: '#54433B',
+  },
+  {
+    id: 'sage',
+    mode: 'light',
+    name: 'Sage Garden',
+    description: 'Soft sage background, warm white cards, muted olive & botanical forest text',
+    bg: '#F1F6EF',
+    surface: '#FCFEFB',
+    card: '#FDFFFC',
+    accentSoft: '#D6E7D2',
+    accent: '#A5C49F',
+    accentDeep: '#5D7E58',
+    text: '#394D3B',
+  },
+  {
+    id: 'vintage',
+    mode: 'light',
+    name: 'Vintage Rose',
+    description: 'Antique pink background, champagne cards, muted burgundy & dusty rose gradients',
+    bg: '#F9EDEC',
+    surface: '#FCF6F2',
+    card: '#FFFAF7',
+    accentSoft: '#EED5D3',
+    accent: '#CB9296',
+    accentDeep: '#8E4E5A',
+    text: '#563E43',
+  },
+  {
+    id: 'cloud',
+    mode: 'light',
+    name: 'Cloud Blue',
+    description: 'Powder blue background, soft white cards, periwinkle & muted navy text',
+    bg: '#EEF4FA',
+    surface: '#F9FCFF',
+    card: '#FCFEFF',
+    accentSoft: '#D6E3F3',
+    accent: '#9FB9DB',
+    accentDeep: '#5877A6',
+    text: '#394A5E',
+  },
+  // Expressive Dark Modes
+  {
+    id: 'midnight-rose',
+    mode: 'dark',
+    name: 'Midnight Rose',
+    description: 'Deep rose background, dark burgundy surfaces, muted pink & soft blush highlights',
+    bg: '#1B1015',
+    surface: '#2B1921',
+    card: '#331E28',
+    accentSoft: '#4F2C3B',
+    accent: '#B46E87',
+    accentDeep: '#EBBECE',
+    text: '#F9EDF2',
+  },
+  {
+    id: 'lavender-night',
+    mode: 'dark',
+    name: 'Lavender Night',
+    description: 'Deep plum background, dark violet surfaces, muted lavender & lilac highlights',
+    bg: '#150F21',
+    surface: '#231A36',
+    card: '#291F40',
+    accentSoft: '#3D2E5E',
+    accent: '#9579C9',
+    accentDeep: '#DACCF6',
+    text: '#F2EEFC',
+  },
+  {
+    id: 'midnight-cocoa',
+    mode: 'dark',
+    name: 'Midnight Cocoa',
+    description: 'Deep chocolate background, warm espresso surfaces, champagne & caramel glow',
+    bg: '#18110E',
+    surface: '#271C17',
+    card: '#31241E',
+    accentSoft: '#4B372D',
+    accent: '#B38D72',
+    accentDeep: '#E5CBAF',
+    text: '#F6EDE4',
+  },
+  {
+    id: 'forest-evening',
+    mode: 'dark',
+    name: 'Forest Evening',
+    description: 'Deep forest background, dark olive surfaces, muted sage & botanical highlights',
+    bg: '#0E1712',
+    surface: '#18271E',
+    card: '#1D2E24',
+    accentSoft: '#2E4737',
+    accent: '#6E9977',
+    accentDeep: '#C2DEC5',
+    text: '#EAF5EB',
+  },
+  {
+    id: 'vintage-plum',
+    mode: 'dark',
+    name: 'Vintage Plum',
+    description: 'Deep plum background, burgundy surfaces, dusty mauve & muted rose highlights',
+    bg: '#1A0E15',
+    surface: '#2B1723',
+    card: '#341C2B',
+    accentSoft: '#4F2A40',
+    accent: '#A96E88',
+    accentDeep: '#E6B8C8',
+    text: '#F7EBF0',
+  },
+  {
+    id: 'midnight-blue',
+    mode: 'dark',
+    name: 'Midnight Blue',
+    description: 'Deep navy background, dark slate surfaces, powder blue & silver highlights',
+    bg: '#0E1521',
+    surface: '#182334',
+    card: '#1F2C41',
+    accentSoft: '#2D405C',
+    accent: '#6A8DB8',
+    accentDeep: '#C9DCEE',
+    text: '#EDF4FB',
+  },
+];
+
+export function resolveThemeAndMode(themeId, explicitMode) {
+  const normalized = themeId === 'midnight' ? 'midnight-rose' : themeId || 'blush';
+  const match = DEARLY_THEMES.find((t) => t.id === normalized) || DEARLY_THEMES[0];
+  return {
+    theme: match.id,
+    mode: explicitMode || match.mode,
+  };
+}
+
+export function applyThemeAttributes(themeId, explicitMode) {
+  const { theme, mode } = resolveThemeAndMode(themeId, explicitMode);
+  document.documentElement.setAttribute('data-theme', theme);
+  document.documentElement.setAttribute('data-mode', mode);
+  try {
+    localStorage.setItem('dearly_theme', theme);
+    localStorage.setItem('dearly_theme_mode', mode);
+  } catch {
+    // ignore storage errors
+  }
+  return { theme, mode };
+}
