@@ -26,7 +26,10 @@ const { AppError, asyncHandler } = require('../utils/errors');
 const { logAdminAudit } = require('../middleware/adminAuth');
 
 const BACKUPS_DIR = path.join(__dirname, '..', 'backups');
-if (!fs.existsSync(BACKUPS_DIR)) {
+const IS_VERCEL = process.env.VERCEL === '1';
+
+// Only create local backup storage during local development.
+if (!IS_VERCEL && !fs.existsSync(BACKUPS_DIR)) {
   fs.mkdirSync(BACKUPS_DIR, { recursive: true });
 }
 
@@ -707,9 +710,17 @@ exports.createBackup = asyncHandler(async (req, res) => {
     permissions,
   };
 
+  if (IS_VERCEL) {
+  throw new AppError(
+    'Local file backups are unavailable in production. Please configure cloud backup storage.',
+    503
+  );
+}
+
   const fileName = `dearly-backup-${Date.now()}.json`;
   const filePath = path.join(BACKUPS_DIR, fileName);
   const json = JSON.stringify(snapshot, null, 2);
+
   fs.writeFileSync(filePath, json, 'utf8');
 
   const record = await BackupRecord.create({
@@ -741,6 +752,12 @@ exports.createBackup = asyncHandler(async (req, res) => {
 });
 
 exports.restoreBackup = asyncHandler(async (req, res) => {
+    if (IS_VERCEL) {
+    throw new AppError(
+      'Local file backup restoration is unavailable in production. Please configure cloud backup storage.',
+      503
+    );
+  }
   const record = await BackupRecord.findById(req.params.id);
   if (!record) throw new AppError('Backup record not found.', 404);
 
