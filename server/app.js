@@ -54,20 +54,27 @@ app.use(
   })
 );
 
-const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
-  .split(',')
-  .map((s) => s.trim())
+const allowedOrigins = [process.env.CLIENT_URL, process.env.FRONTEND_URL]
+  .filter(Boolean)
+  .flatMap((val) => String(val).split(','))
+  .map((s) => s.trim().replace(/\/+$/, ''))
   .filter(Boolean);
+
+if (allowedOrigins.length === 0) {
+  allowedOrigins.push('http://localhost:5173');
+}
 
 app.use(
   cors({
     origin: (origin, cb) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      const normalizedOrigin = origin ? String(origin).replace(/\/+$/, '') : '';
+      if (!origin || allowedOrigins.includes(normalizedOrigin)) {
         return cb(null, true);
       }
       return cb(new Error('Not allowed by CORS'));
     },
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   })
 );
 
@@ -104,6 +111,7 @@ if (process.env.NODE_ENV !== 'test') {
   app.use('/api/auth/verify-email', authLimiter);
   app.use('/api/auth/resend-verification', authLimiter);
   app.use('/api/auth/forgot-password', authLimiter);
+  app.use('/api/auth/google', authLimiter);
 
   const aiChatLimiter = rateLimit({
     windowMs: 10 * 60 * 1000,

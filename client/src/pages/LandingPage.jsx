@@ -56,22 +56,22 @@ const FEATURES = [
   },
 ];
 
-const DEMO_TESTIMONIALS = [
+const COMMUNITY_REFLECTIONS = [
   {
     name: 'Clara M.',
-    role: 'Demo Member · Journaling since 2025',
+    role: 'Illustrative Story · Journaling Keeper',
     quote:
       'Opening my birthday letter from a year ago made me tear up in the best way. Dearly feels like a linen-bound keepsake box.',
   },
   {
     name: 'Elena R.',
-    role: 'Demo Member · Book & Film Collector',
+    role: 'Illustrative Story · Book & Film Collector',
     quote:
       'I love having my diary, Polaroid trips, reading shelves, and December yearbook in one soft, peaceful place.',
   },
   {
     name: 'Maya S.',
-    role: 'Demo Member · Voice Note Keeper',
+    role: 'Illustrative Story · Voice Note Keeper',
     quote:
       'Recording short voice notes after late-night walks lets me remember exactly how a season of life sounded.',
   },
@@ -136,7 +136,7 @@ export default function LandingPage() {
                 Create Your Sanctuary <ArrowRight className="w-4 h-4" />
               </Link>
               <Link to="/login" className="dearly-btn-soft px-6 py-3 text-base">
-                Sign In to Demo / Account
+                Sign In
               </Link>
             </div>
             <p className="text-xs text-muted flex items-center gap-2 pt-1">
@@ -333,16 +333,16 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Testimonials (clearly marked as demo content) */}
+      {/* Community Stories (illustrative examples) */}
       <section className="max-w-7xl mx-auto px-5 sm:px-8 py-16">
         <div className="text-center mb-10">
           <span className="inline-block px-3 py-1 rounded-full bg-blush/70 text-[11px] uppercase tracking-wider text-cocoa font-medium">
-            Demo Member Reflections
+            Illustrative Member Reflections
           </span>
           <h2 className="font-serif text-3xl text-cocoa mt-3">Why keepers fall in love with Dearly</h2>
         </div>
         <div className="grid md:grid-cols-3 gap-6">
-          {DEMO_TESTIMONIALS.map((t) => (
+          {COMMUNITY_REFLECTIONS.map((t) => (
             <div key={t.name} className="dearly-card p-6 flex flex-col justify-between">
               <p className="font-editorial italic text-lg text-cocoa leading-relaxed">“{t.quote}”</p>
               <div className="mt-5 pt-4 border-t border-roseSoft/30">

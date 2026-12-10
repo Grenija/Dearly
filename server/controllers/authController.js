@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
+const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/User');
 const RefreshToken = require('../models/RefreshToken');
 const Verification = require('../models/Verification');
@@ -43,9 +44,17 @@ const RESERVED_USERNAMES = new Set([
   'settings',
 ]);
 
-const VERIFY_RESEND_COOLDOWN_MS = 45 * 1000;
+const VERIFY_RESEND_COOLDOWN_MS = 60 * 1000;
 const VERIFY_MAX_RESENDS = 5;
-const VERIFY_CODE_TTL_MS = 30 * 60 * 1000;
+const VERIFY_CODE_TTL_MS = 10 * 60 * 1000;
+
+let googleClient = null;
+function getGoogleClient() {
+  if (!googleClient && process.env.GOOGLE_CLIENT_ID) {
+    googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+  }
+  return googleClient;
+}
 
 function isValidUsername(raw = '') {
   const clean = String(raw || '').toLowerCase().trim();
@@ -57,36 +66,51 @@ function isValidUsername(raw = '') {
 async function verifyGoogleIdToken(credential) {
   const expectedClientId = process.env.GOOGLE_CLIENT_ID;
   if (!expectedClientId) {
-    throw new AppError(
-      'Google OAuth is not configured on this server yet. Please set GOOGLE_CLIENT_ID in server/.env.',
-      503
+    throw new AppError('Google sign-in is temporarily unavailable.', 503);
+  }
+
+  let payload = null;
+  const looksLikeJwt = typeof credential === 'string' && credential.split('.').length === 3;
+
+  if (looksLikeJwt) {
+    try {
+      const client = getGoogleClient();
+      const ticket = await client.verifyIdToken({
+        idToken: credential,
+        audience: expectedClientId,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      throw new AppError('Unable to verify your Google account.', 401);
+    }
+  } else if (process.env.NODE_ENV === 'test') {
+    const googleRes = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
     );
+    if (!googleRes.ok) {
+      throw new AppError('Unable to verify your Google account.', 401);
+    }
+    payload = await googleRes.json();
+  } else {
+    throw new AppError('Unable to verify your Google account.', 401);
   }
 
-  const googleRes = await fetch(
-    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
-  );
-  if (!googleRes.ok) {
-    throw new AppError('Invalid or expired Google sign-in token.', 401);
-  }
-  const payload = await googleRes.json();
-
-  if (payload.aud !== expectedClientId) {
-    throw new AppError('Google token audience mismatch.', 401);
+  if (!payload || payload.aud !== expectedClientId) {
+    throw new AppError('Unable to verify your Google account.', 401);
   }
   if (
     payload.iss &&
     payload.iss !== 'accounts.google.com' &&
     payload.iss !== 'https://accounts.google.com'
   ) {
-    throw new AppError('Google token issuer mismatch.', 401);
+    throw new AppError('Unable to verify your Google account.', 401);
   }
   if (payload.exp && Number(payload.exp) * 1000 < Date.now()) {
-    throw new AppError('Google sign-in token has expired.', 401);
+    throw new AppError('Your Google sign-in session expired. Please try again.', 401);
   }
   const emailVerified = payload.email_verified === true || payload.email_verified === 'true';
   if (!emailVerified || !payload.email || !payload.sub) {
-    throw new AppError('Google account email must be verified.', 401);
+    throw new AppError('Your Google account email must be verified.', 401);
   }
   return payload;
 }
@@ -216,14 +240,14 @@ exports.register = asyncHandler(async (req, res) => {
     throw new AppError('Passwords do not match.', 400);
   }
   if (!isStrongPassword(password)) {
-    throw new AppError('Password must be at least 8 characters and include both letters and numbers.', 400);
+    throw new AppError('Your password does not meet the requirements (8+ characters with letters and numbers).', 400);
   }
   if (termsAccepted === false || termsAccepted === 'false') {
-    throw new AppError('Please accept the Terms and Privacy Policy to continue.', 400);
+    throw new AppError('Please accept the Terms and Conditions.', 400);
   }
 
-  const normalizedEmail = email.toLowerCase().trim();
-  const normalizedUsername = username.toLowerCase().trim();
+  const normalizedEmail = String(email || '').toLowerCase().trim();
+  const normalizedUsername = String(username || '').toLowerCase().trim();
 
   if (!isValidUsername(normalizedUsername)) {
     throw new AppError('Please choose a valid, non-reserved username (3-30 characters).', 400);
@@ -234,53 +258,98 @@ exports.register = asyncHandler(async (req, res) => {
     throw new AppError(deliverability.message, 400);
   }
 
-  const existingEmail = await User.findOne({ email: normalizedEmail });
-  if (existingEmail) {
-    if (!existingEmail.isEmailVerified) {
-      throw new AppError(
-        'An unverified account with this email already exists. Please verify your email or request a new verification email.',
-        409
-      );
-    }
-    throw new AppError('An account with that email already exists.', 409);
+  const existingEmail = await User.findOne({ email: normalizedEmail }).select('+password');
+  if (existingEmail && existingEmail.isEmailVerified) {
+    throw new AppError('This email address is already registered.', 409);
   }
 
-  const existingUsername = await User.findOne({ username: normalizedUsername });
+  const usernameOwnerQuery = existingEmail
+    ? { username: normalizedUsername, _id: { $ne: existingEmail._id } }
+    : { username: normalizedUsername };
+  const existingUsername = await User.findOne(usernameOwnerQuery);
   if (existingUsername) {
-    throw new AppError('This username is already taken. Please choose another.', 409);
+    throw new AppError('This username is already taken.', 409);
   }
 
-  let avatarUrl = '';
-  let avatarPublicId = '';
+  let avatarUrl = existingEmail?.avatarUrl || '';
+  let avatarPublicId = existingEmail?.avatarPublicId || '';
   if (req.file) {
     const uploaded = await uploadBuffer(req.file, 'dearly/avatars');
     avatarUrl = uploaded.url;
     avatarPublicId = uploaded.publicId;
   }
 
+  const emailVerificationRequired = sysSettings.emailVerificationRequired !== false;
   const rawVerifyToken = crypto.randomBytes(32).toString('hex');
   const verificationCode = generateSixDigitCode();
   const expiresAt = new Date(Date.now() + VERIFY_CODE_TTL_MS);
 
-  const user = await User.create({
-    name,
-    username: normalizedUsername,
-    email: normalizedEmail,
-    password,
-    role: 'user',
-    bio: '',
-    birthday: birthday ? new Date(birthday) : null,
-    avatarUrl,
-    avatarPublicId,
-    isEmailVerified: false,
-    termsAcceptedAt: new Date(),
-    authProviders: {
-      local: { enabled: true, linkedAt: new Date() },
-    },
-    emailVerificationToken: hashToken(rawVerifyToken),
-    emailVerificationCodeHash: hashToken(verificationCode),
-    emailVerificationExpires: expiresAt,
-  });
+  let user = existingEmail;
+  const isRetryUnverified = Boolean(existingEmail && !existingEmail.isEmailVerified);
+
+  if (isRetryUnverified) {
+    const latestPending = await Verification.findOne({
+      email: normalizedEmail,
+      verifiedAt: null,
+    }).sort({ createdAt: -1 });
+    if (
+      latestPending &&
+      Date.now() - new Date(latestPending.lastSentAt).getTime() < VERIFY_RESEND_COOLDOWN_MS
+    ) {
+      throw new AppError('Too many requests. Please wait before requesting another code.', 429);
+    }
+
+    user.name = name;
+    user.username = normalizedUsername;
+    user.password = password;
+    user.birthday = birthday ? new Date(birthday) : null;
+    user.avatarUrl = avatarUrl;
+    user.avatarPublicId = avatarPublicId;
+    user.termsAcceptedAt = new Date();
+    if (emailVerificationRequired) {
+      user.emailVerificationToken = hashToken(rawVerifyToken);
+      user.emailVerificationCodeHash = hashToken(verificationCode);
+      user.emailVerificationExpires = expiresAt;
+    } else {
+      user.isEmailVerified = true;
+    }
+    await user.save();
+  } else {
+    user = await User.create({
+      name,
+      username: normalizedUsername,
+      email: normalizedEmail,
+      password,
+      role: 'user',
+      bio: '',
+      birthday: birthday ? new Date(birthday) : null,
+      avatarUrl,
+      avatarPublicId,
+      isEmailVerified: !emailVerificationRequired,
+      termsAcceptedAt: new Date(),
+      authProviders: {
+        local: { enabled: true, linkedAt: new Date() },
+      },
+      ...(emailVerificationRequired
+        ? {
+            emailVerificationToken: hashToken(rawVerifyToken),
+            emailVerificationCodeHash: hashToken(verificationCode),
+            emailVerificationExpires: expiresAt,
+          }
+        : {}),
+    });
+  }
+
+  if (!emailVerificationRequired) {
+    const { token } = await issueSession(req, res, user, true);
+    return res.status(201).json({
+      success: true,
+      requiresVerification: false,
+      token,
+      user: user.toSafeJSON(),
+      message: 'Your Dearly sanctuary has been created ♡',
+    });
+  }
 
   await Verification.updateMany(
     { email: normalizedEmail, verifiedAt: null, invalidatedAt: null },
@@ -303,7 +372,9 @@ exports.register = asyncHandler(async (req, res) => {
     await sendVerificationEmail(user, rawVerifyToken, verificationCode);
   } catch (err) {
     await Verification.deleteOne({ _id: verificationDoc._id });
-    await User.deleteOne({ _id: user._id, isEmailVerified: false });
+    if (!isRetryUnverified) {
+      await User.deleteOne({ _id: user._id, isEmailVerified: false });
+    }
     throw err;
   }
 
@@ -311,7 +382,7 @@ exports.register = asyncHandler(async (req, res) => {
     success: true,
     requiresVerification: true,
     email: user.email,
-    message: 'Verification email sent. Please check your inbox or spam folder.',
+    message: 'Verification email sent! Please check your inbox.',
     ...(process.env.NODE_ENV === 'test' ? { verificationCode, verificationToken: rawVerifyToken } : {}),
   });
 });
@@ -334,7 +405,7 @@ exports.startEmailSignup = asyncHandler(async (req, res) => {
 
   let user = await User.findOne({ email: normalizedEmail }).select('+password');
   if (user && user.isEmailVerified) {
-    throw new AppError('An account with this verified email already exists. Please sign in instead.', 409);
+    throw new AppError('This email address is already registered.', 409);
   }
 
   const latestVerification = await Verification.findOne({
@@ -343,10 +414,10 @@ exports.startEmailSignup = asyncHandler(async (req, res) => {
   }).sort({ createdAt: -1 });
 
   if (latestVerification && Date.now() - new Date(latestVerification.lastSentAt).getTime() < VERIFY_RESEND_COOLDOWN_MS) {
-    throw new AppError('Please wait a moment before requesting another verification email.', 429);
+    throw new AppError('Too many requests. Please wait before requesting another code.', 429);
   }
   if (latestVerification && latestVerification.resendCount >= VERIFY_MAX_RESENDS) {
-    throw new AppError('Verification resend limit reached. Please try again later.', 429);
+    throw new AppError('Too many requests. Please wait before requesting another code.', 429);
   }
 
   const rawVerifyToken = crypto.randomBytes(32).toString('hex');
@@ -408,7 +479,7 @@ exports.startEmailSignup = asyncHandler(async (req, res) => {
     success: true,
     requiresVerification: true,
     email: normalizedEmail,
-    message: 'Verification email sent. Please check your inbox or spam folder.',
+    message: 'Verification email sent! Please check your inbox.',
     ...(process.env.NODE_ENV === 'test' ? { verificationCode, verificationToken: rawVerifyToken } : {}),
   });
 });
@@ -447,7 +518,7 @@ exports.completeEmailSignup = asyncHandler(async (req, res) => {
       if (verification.codeHash !== hashToken(String(code).trim())) {
         verification.attempts += 1;
         await verification.save();
-        throw new AppError('This email address could not be verified. Please double-check your 6-digit code.', 400);
+        throw new AppError('Incorrect verification code. Please try again.', 400);
       }
     }
   } else {
@@ -455,10 +526,10 @@ exports.completeEmailSignup = asyncHandler(async (req, res) => {
   }
 
   if (!verification) {
-    throw new AppError('This email address could not be verified.', 400);
+    throw new AppError('Incorrect verification code. Please try again.', 400);
   }
   if (verification.expiresAt <= new Date()) {
-    throw new AppError('This verification link has expired.', 400);
+    throw new AppError('Your verification code has expired. Please request a new one.', 400);
   }
 
   const user = await User.findById(verification.user).select('+password');
@@ -520,10 +591,10 @@ exports.resendVerification = asyncHandler(async (req, res) => {
 
   const latest = await Verification.findOne({ email: normalizedEmail, verifiedAt: null }).sort({ createdAt: -1 });
   if (latest && Date.now() - new Date(latest.lastSentAt).getTime() < VERIFY_RESEND_COOLDOWN_MS) {
-    throw new AppError('Please wait before requesting another verification email.', 429);
+    throw new AppError('Too many requests. Please wait before requesting another code.', 429);
   }
   if (latest && latest.resendCount >= VERIFY_MAX_RESENDS) {
-    throw new AppError('Maximum verification resends reached. Please try again later.', 429);
+    throw new AppError('Too many requests. Please wait before requesting another code.', 429);
   }
 
   const rawVerifyToken = crypto.randomBytes(32).toString('hex');
@@ -561,7 +632,7 @@ exports.resendVerification = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    message: 'Verification email sent. Please check your inbox or spam folder.',
+    message: 'Verification email sent! Please check your inbox.',
     ...(process.env.NODE_ENV === 'test' ? { verificationCode, verificationToken: rawVerifyToken } : {}),
   });
 });
@@ -866,15 +937,15 @@ exports.verifyEmail = asyncHandler(async (req, res) => {
 
     if (verification) {
       if (verification.expiresAt <= new Date()) {
-        throw new AppError('This verification link has expired.', 400);
+        throw new AppError('Your verification code has expired. Please request a new one.', 400);
       }
       if (verification.attempts >= verification.maxAttempts) {
-        throw new AppError('Too many failed attempts. Please request a new verification email.', 429);
+        throw new AppError('Too many requests. Please wait before requesting another code.', 429);
       }
       if (verification.codeHash !== hashToken(String(code).trim())) {
         verification.attempts += 1;
         await verification.save();
-        throw new AppError('This email address could not be verified. Please double-check your code.', 400);
+        throw new AppError('Incorrect verification code. Please try again.', 400);
       }
       user = await User.findById(verification.user).select('+password');
     } else {
@@ -1074,7 +1145,7 @@ exports.linkGoogle = asyncHandler(async (req, res) => {
 
   const existingOwner = await User.findOne({ 'authProviders.google.id': googleId });
   if (existingOwner && String(existingOwner._id) !== String(user._id)) {
-    throw new AppError('This Google Account is already linked to another Dearly user.', 409);
+    throw new AppError('This Google account is already connected to another Dearly account.', 409);
   }
 
   user.authProviders = {

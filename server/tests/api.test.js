@@ -898,7 +898,7 @@ test('Real SMTP Verification Delivery, Provider Acceptance, Code Invalidation & 
     });
     assert.equal(startRes.status, 200);
     assert.equal(receivedMessages.length, 1);
-    assert.match(receivedMessages[0], /Verify[_ ]your[_ ]email/);
+    assert.match(receivedMessages[0], /Verify[_ ]Your[_ ]Email/i);
     assert.match(receivedMessages[0], new RegExp(startRes.body.verificationCode));
 
     const firstCode = startRes.body.verificationCode;
@@ -1494,4 +1494,102 @@ test('Admin Portal: Initial Super Admin, RBAC Permissions, Privacy Guardrails, M
   assert.equal(auditRes.status, 200);
   assert.ok(auditRes.body.logs.some((l) => l.action === 'ADMIN_LOGIN_DENIED'));
   assert.ok(auditRes.body.logs.some((l) => l.action === 'BACKUP_RESTORED'));
+});
+
+test('Production Signup Resilience: Retry Unverified Account, Resend API Provider, Non-Leaking Google OAuth Errors & CORS', async () => {
+  const User = require('../models/User');
+  const Verification = require('../models/Verification');
+
+  // 1. Retrying Dearly Account signup before email verification refreshes pending code without creating duplicate users
+  const firstAttempt = await request(app).post('/api/auth/register').send({
+    name: 'Retry Keeper',
+    username: 'retry_keeper',
+    email: 'retry-signup@test.com',
+    password: 'Password123',
+    confirmPassword: 'Password123',
+    termsAccepted: true,
+  });
+  assert.equal(firstAttempt.status, 201);
+  assert.equal(firstAttempt.body.requiresVerification, true);
+
+  // Move lastSentAt past 60s cooldown & retry registration with updated name
+  await Verification.updateMany(
+    { email: 'retry-signup@test.com' },
+    { $set: { lastSentAt: new Date(Date.now() - 65 * 1000) } }
+  );
+
+  const retryAttempt = await request(app).post('/api/auth/register').send({
+    name: 'Retry Keeper Two',
+    username: 'retry_keeper',
+    email: 'retry-signup@test.com',
+    password: 'Password123',
+    confirmPassword: 'Password123',
+    termsAccepted: true,
+  });
+  assert.equal(retryAttempt.status, 201);
+  assert.equal(retryAttempt.body.requiresVerification, true);
+  assert.equal(await User.countDocuments({ email: 'retry-signup@test.com' }), 1);
+
+  const verifyRetry = await request(app).post('/api/auth/verify-email').send({
+    email: 'retry-signup@test.com',
+    code: retryAttempt.body.verificationCode,
+  });
+  assert.equal(verifyRetry.status, 200);
+  assert.equal(verifyRetry.body.user.name, 'Retry Keeper Two');
+
+  // 2. Transactional Resend HTTP API provider integration + failure handling without key exposure
+  const origFetch = global.fetch;
+  const savedEmailProvider = process.env.EMAIL_PROVIDER;
+  const savedResendKey = process.env.RESEND_API_KEY;
+  const savedGoogleId = process.env.GOOGLE_CLIENT_ID;
+  try {
+    process.env.EMAIL_PROVIDER = 'resend';
+    process.env.RESEND_API_KEY = 're_test_secret_key_123';
+    let capturedUrl = '';
+    let capturedAuth = '';
+    let capturedBody = null;
+    global.fetch = async (url, opts) => {
+      capturedUrl = url;
+      capturedAuth = opts.headers.Authorization;
+      capturedBody = JSON.parse(opts.body);
+      return { ok: true, json: async () => ({ id: 'resend_msg_1' }) };
+    };
+
+    const resendOk = await request(app).post('/api/auth/email/start').send({
+      email: 'resend-api@test.com',
+      name: 'Resend Tester',
+    });
+    assert.equal(resendOk.status, 200);
+    assert.equal(capturedUrl, 'https://api.resend.com/emails');
+    assert.equal(capturedAuth, 'Bearer re_test_secret_key_123');
+    assert.equal(capturedBody.subject, 'Verify Your Email – Welcome to Dearly ♡');
+
+    // Simulated Resend 403/500 failure must NEVER leak API keys
+    global.fetch = async () => ({
+      ok: false,
+      status: 403,
+      json: async () => ({ message: 'Domain not verified for key re_test_secret_key_123' }),
+    });
+    const resendFail = await request(app).post('/api/auth/email/start').send({
+      email: 'resend-fail@test.com',
+      name: 'Fail Tester',
+    });
+    assert.equal(resendFail.status, 502);
+    assert.equal(resendFail.body.message.includes('re_test_secret_key_123'), false);
+
+    // 3. Google OAuth unconfigured error hides internal env var names
+    delete process.env.GOOGLE_CLIENT_ID;
+    const googleMissing = await request(app).post('/api/auth/google').send({ credential: 'abc.def.ghi' });
+    assert.equal(googleMissing.status, 503);
+    assert.equal(googleMissing.body.message.includes('GOOGLE_CLIENT_ID'), false);
+    assert.equal(googleMissing.body.message.includes('server/.env'), false);
+  } finally {
+    global.fetch = origFetch;
+    if (savedEmailProvider === undefined) delete process.env.EMAIL_PROVIDER;
+    else process.env.EMAIL_PROVIDER = savedEmailProvider;
+    if (savedResendKey === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = savedResendKey;
+    if (savedGoogleId === undefined) delete process.env.GOOGLE_CLIENT_ID;
+    else process.env.GOOGLE_CLIENT_ID = savedGoogleId;
+  }
 });

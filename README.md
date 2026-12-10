@@ -52,7 +52,6 @@ cp client/.env.example client/.env
 
 ```bash
 npm run install:all
-npm run seed          # Seeds demo account: clara@dearly.app / Dearly2026!
 npm run dev:server
 npm run dev:client
 ```

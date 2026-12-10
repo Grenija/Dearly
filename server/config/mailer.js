@@ -2,10 +2,14 @@ const nodemailer = require('nodemailer');
 
 let cachedTransporter = null;
 
+function getSmtpPass() {
+  return process.env.SMTP_PASS || process.env.SMTP_PASSWORD || '';
+}
+
 function isSmtpConfigured() {
   const hasHostOrService = Boolean(process.env.SMTP_HOST || process.env.SMTP_SERVICE);
   const hasUser = Boolean(process.env.SMTP_USER);
-  const hasPass = Boolean(process.env.SMTP_PASS);
+  const hasPass = Boolean(getSmtpPass());
   return hasHostOrService && hasUser && hasPass;
 }
 
@@ -23,7 +27,7 @@ function buildTransportOptions() {
     secure,
     auth: {
       user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
+      pass: getSmtpPass(),
     },
     connectionTimeout: 10000,
     greetingTimeout: 10000,
@@ -51,7 +55,6 @@ async function getTransporter() {
     return cachedTransporter;
   }
 
-  // Test environment fallback only (automated tests without live SMTP also test real local SMTP server)
   if (process.env.NODE_ENV === 'test') {
     return nodemailer.createTransport({ jsonTransport: true });
   }
@@ -64,7 +67,7 @@ async function verifySmtpConnection() {
     return {
       configured: false,
       connected: false,
-      error: 'Missing SMTP_HOST (or SMTP_SERVICE), SMTP_USER, or SMTP_PASS in server/.env',
+      error: 'SMTP credentials not configured.',
     };
   }
   try {
@@ -86,4 +89,5 @@ module.exports = {
   isSmtpConfigured,
   verifySmtpConnection,
   resetTransporter,
+  getSmtpPass,
 };

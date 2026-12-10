@@ -233,7 +233,7 @@ export default function LoginPage() {
                     {...register('identifier', {
                       required: authMethod === 'email' ? 'Email is required' : 'Username or email is required',
                     })}
-                    placeholder={authMethod === 'email' ? 'you@example.com' : 'clara_rose or clara@example.com'}
+                    placeholder={authMethod === 'email' ? 'you@example.com' : 'your_username or you@example.com'}
                     className="dearly-input pl-10"
                   />
                 </div>

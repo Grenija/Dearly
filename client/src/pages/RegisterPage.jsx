@@ -58,12 +58,22 @@ export default function RegisterPage() {
   const passwordVal = watch('password', '');
   const strength = getPasswordStrength(passwordVal);
 
+  const extractApiError = (err, fallback) => {
+    if (!err?.response) {
+      return 'Unable to connect to the server right now. Please try again in a moment.';
+    }
+    return err.response?.data?.message || fallback;
+  };
+
   const handleDearlyRegister = async (values) => {
+    if (submitting) return;
     if (values.password !== values.confirmPassword) {
+      setDeliveryMessage({ type: 'error', text: 'Passwords do not match.' });
       showToast('Passwords do not match.', 'error');
       return;
     }
     setSubmitting(true);
+    setDeliveryMessage({ type: '', text: '' });
     try {
       const fd = new FormData();
       fd.append('name', values.name);
@@ -78,18 +88,16 @@ export default function RegisterPage() {
       const res = await registerDearly(fd);
       if (res.requiresVerification) {
         setDearlyVerifyEmail(res.email || values.email);
-        setResendCooldown(45);
-        setDeliveryMessage({
-          type: 'success',
-          text: res.message || 'Verification email sent. Please check your inbox or spam folder.',
-        });
-        showToast(res.message || 'Verification email sent. Please check your inbox or spam folder.');
+        setResendCooldown(60);
+        const okMsg = res.message || 'Verification email sent! Please check your inbox.';
+        setDeliveryMessage({ type: 'success', text: okMsg });
+        showToast(okMsg);
         return;
       }
       showToast('Your Dearly sanctuary has been created ♡');
       navigate('/app', { replace: true });
     } catch (err) {
-      const msg = err.response?.data?.message || 'Registration failed.';
+      const msg = extractApiError(err, 'Unable to create your account right now. Please try again.');
       setDeliveryMessage({ type: 'error', text: msg });
       showToast(msg, 'error');
     } finally {
@@ -99,13 +107,14 @@ export default function RegisterPage() {
 
   const handleVerifyDearlyCode = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     try {
       await verifyEmail({ email: dearlyVerifyEmail, code: verifyCodeInput });
       showToast('Your email has been verified successfully. ♡');
       navigate('/app', { replace: true });
     } catch (err) {
-      const msg = err.response?.data?.message || 'This email address could not be verified.';
+      const msg = extractApiError(err, 'Incorrect verification code. Please try again.');
       setDeliveryMessage({ type: 'error', text: msg });
       showToast(msg, 'error');
     } finally {
@@ -114,15 +123,16 @@ export default function RegisterPage() {
   };
 
   const handleResendVerification = async (targetEmail) => {
+    if (submitting || resendCooldown > 0) return;
     setSubmitting(true);
     try {
       const { data } = await api.post('/auth/resend-verification', { email: targetEmail });
-      setResendCooldown(45);
-      const msg = data.message || 'Verification email sent. Please check your inbox or spam folder.';
+      setResendCooldown(60);
+      const msg = data.message || 'Verification email sent! Please check your inbox.';
       setDeliveryMessage({ type: 'success', text: msg });
       showToast(msg);
     } catch (err) {
-      const msg = err.response?.data?.message || 'Unable to resend verification email right now.';
+      const msg = extractApiError(err, 'Unable to send the verification email right now. Please try again.');
       setDeliveryMessage({ type: 'error', text: msg });
       showToast(msg, 'error');
     } finally {
@@ -131,6 +141,7 @@ export default function RegisterPage() {
   };
 
   const handleStartEmail = async (values) => {
+    if (submitting) return;
     const cleanEmail = String(values.emailOnly || '').trim();
     if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) {
       setDeliveryMessage({ type: 'error', text: 'Please enter a valid email address.' });
@@ -142,12 +153,12 @@ export default function RegisterPage() {
       const { data } = await api.post('/auth/email/start', { email: cleanEmail, name: values.emailName });
       setPendingEmail(cleanEmail);
       setEmailStep(2);
-      setResendCooldown(45);
-      const msg = data.message || 'Verification email sent. Please check your inbox or spam folder.';
+      setResendCooldown(60);
+      const msg = data.message || 'Verification email sent! Please check your inbox.';
       setDeliveryMessage({ type: 'success', text: msg });
       showToast(msg);
     } catch (err) {
-      const msg = err.response?.data?.message || 'Unable to send verification email.';
+      const msg = extractApiError(err, 'Unable to send the verification email right now. Please try again.');
       setDeliveryMessage({ type: 'error', text: msg });
       showToast(msg, 'error');
     } finally {
@@ -156,7 +167,9 @@ export default function RegisterPage() {
   };
 
   const handleCompleteEmail = async (values) => {
+    if (submitting) return;
     if (values.password !== values.confirmPassword) {
+      setDeliveryMessage({ type: 'error', text: 'Passwords do not match.' });
       showToast('Passwords do not match.', 'error');
       return;
     }
@@ -171,7 +184,9 @@ export default function RegisterPage() {
       showToast('Email verified! Welcome to Dearly ♡');
       navigate('/app', { replace: true });
     } catch (err) {
-      showToast(err.response?.data?.message || 'Verification failed.', 'error');
+      const msg = extractApiError(err, 'Incorrect verification code. Please try again.');
+      setDeliveryMessage({ type: 'error', text: msg });
+      showToast(msg, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -202,7 +217,10 @@ export default function RegisterPage() {
         <div className="grid grid-cols-2 gap-2 p-1 rounded-full bg-cream border border-roseSoft/45 mb-5">
           <button
             type="button"
-            onClick={() => setMode('email')}
+            onClick={() => {
+              setMode('email');
+              setDeliveryMessage({ type: '', text: '' });
+            }}
             className={`py-2 rounded-full text-xs font-medium transition ${
               mode === 'email' ? 'bg-blush text-cocoa shadow-sm' : 'text-muted hover:text-cocoa'
             }`}
@@ -211,7 +229,10 @@ export default function RegisterPage() {
           </button>
           <button
             type="button"
-            onClick={() => setMode('dearly')}
+            onClick={() => {
+              setMode('dearly');
+              setDeliveryMessage({ type: '', text: '' });
+            }}
             className={`py-2 rounded-full text-xs font-medium transition ${
               mode === 'dearly' ? 'bg-blush text-cocoa shadow-sm' : 'text-muted hover:text-cocoa'
             }`}
@@ -271,7 +292,7 @@ export default function RegisterPage() {
                 <input
                   type="text"
                   {...register('emailName', { required: 'Name is required' })}
-                  placeholder="Clara Rose"
+                  placeholder="Your full name"
                   className="dearly-input"
                 />
                 {errors.emailName && <p className="text-xs text-rose-500 mt-1">{errors.emailName.message}</p>}
@@ -283,7 +304,7 @@ export default function RegisterPage() {
                   <input
                     type="email"
                     {...register('emailOnly', { required: 'Email is required' })}
-                    placeholder="clara@example.com"
+                    placeholder="you@example.com"
                     className="dearly-input pl-10"
                   />
                 </div>
@@ -366,7 +387,7 @@ export default function RegisterPage() {
                 <input
                   type="text"
                   {...register('name', { required: 'Full name is required' })}
-                  placeholder="Clara Rose"
+                  placeholder="Your full name"
                   className="dearly-input"
                 />
                 {errors.name && <p className="text-xs text-rose-500 mt-1">{errors.name.message}</p>}
@@ -382,7 +403,7 @@ export default function RegisterPage() {
                       message: '3-30 chars (letters, numbers, _, ., -)',
                     },
                   })}
-                  placeholder="clara_rose"
+                  placeholder="your_username"
                   className="dearly-input"
                 />
                 {errors.username && <p className="text-xs text-rose-500 mt-1">{errors.username.message}</p>}
@@ -394,7 +415,7 @@ export default function RegisterPage() {
               <input
                 type="email"
                 {...register('email', { required: 'Email is required' })}
-                placeholder="clara@example.com"
+                placeholder="you@example.com"
                 className="dearly-input"
               />
               {errors.email && <p className="text-xs text-rose-500 mt-1">{errors.email.message}</p>}

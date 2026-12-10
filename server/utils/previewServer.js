@@ -4,13 +4,12 @@ const { MongoMemoryServer } = require('mongodb-memory-server');
 const app = require('../app');
 const connectDB = require('../config/db');
 const User = require('../models/User');
-const { seedDatabase } = require('./seed');
 const { bootstrapFirstSuperAdmin } = require('./adminSetup');
 const { startScheduler, stopScheduler } = require('../jobs/scheduler');
 
 const PORT = Number(process.env.PORT) || 5000;
 if (!process.env.JWT_SECRET) {
-  process.env.JWT_SECRET = 'dearly_preview_jwt_secret_for_local_demo';
+  process.env.JWT_SECRET = 'dearly_local_dev_jwt_secret';
 }
 
 async function ensureAdminFromEnv() {
@@ -32,9 +31,8 @@ async function startPreview() {
   if (!process.env.MONGODB_URI) {
     mongoServer = await MongoMemoryServer.create();
     await connectDB(mongoServer.getUri());
-    await seedDatabase({ skipConnect: true });
     await ensureAdminFromEnv();
-    console.log('Running Dearly API in local preview mode with seeded in-memory MongoDB.');
+    console.log('Running Dearly API in local preview mode with in-memory MongoDB.');
   } else {
     await connectDB();
     await ensureAdminFromEnv();
