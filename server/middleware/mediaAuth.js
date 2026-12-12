@@ -16,6 +16,8 @@ const BucketList = require('../models/BucketList');
 const Milestone = require('../models/Milestone');
 const Album = require('../models/Album');
 const Timeline = require('../models/Timeline');
+const TimelineItem = require('../models/TimelineItem');
+const GuideStagingUpload = require('../models/GuideStagingUpload');
 const { extractToken } = require('./auth');
 const { verifySignedUploadUrl, canViewUserContent, isBlockedBetween } = require('../utils/privacy');
 
@@ -36,17 +38,21 @@ async function resolveRequester(req) {
  */
 async function protectUploads(req, res, next) {
   const cleanPath = `/uploads${req.path}`;
+  res.setHeader('Cache-Control', 'private, no-store');
 
-  // 1. Time-limited HMAC signed URL issued by an authorized API response
+  // 1. Validate optional signed URL parameters, NEVER bypassing live DB privacy/visibility checks!
   const { sig, exp, uid } = req.query || {};
+  let signedRequester = null;
   if (sig && exp) {
-    if (verifySignedUploadUrl(cleanPath, { sig, exp, uid: uid || 'anon' })) {
-      return next();
+    if (!verifySignedUploadUrl(cleanPath, { sig, exp, uid: uid || 'anon' })) {
+      return res.status(403).json({ success: false, message: 'Signed media link has expired or is invalid.' });
     }
-    return res.status(403).json({ success: false, message: 'Signed media link has expired or is invalid.' });
+    if (uid && uid !== 'anon') {
+      signedRequester = await User.findById(uid).select('_id accountStatus role');
+    }
   }
 
-  const requester = await resolveRequester(req);
+  const requester = (await resolveRequester(req)) || signedRequester;
   const reqId = requester ? String(requester._id) : null;
 
   // 2. Check User avatar / cover URLs
@@ -54,6 +60,10 @@ async function protectUploads(req, res, next) {
     $or: [{ avatarUrl: cleanPath }, { coverUrl: cleanPath }],
   }).select('_id accountStatus');
   if (profileOwner) {
+    const isOwner = reqId && String(profileOwner._id) === reqId;
+    if (!isOwner && profileOwner.accountStatus && profileOwner.accountStatus !== 'active') {
+      return res.status(403).json({ success: false, message: 'Access denied.' });
+    }
     if (reqId && (await isBlockedBetween(reqId, profileOwner._id))) {
       return res.status(403).json({ success: false, message: 'Access denied.' });
     }
@@ -127,6 +137,18 @@ async function protectUploads(req, res, next) {
     { model: Timeline, query: { coverUrl: cleanPath } },
   ];
 
+  const timelineItem = await TimelineItem.findOne({ mediaUrl: cleanPath }).populate('timeline owner');
+  if (timelineItem) {
+    const targetOwner = timelineItem.owner;
+    const isOwner = reqId && targetOwner && String(targetOwner._id) === reqId;
+    if (isOwner) return next();
+    if (timelineItem.timeline) {
+      const tlAllowed = await canViewUserContent(requester, targetOwner, timelineItem.timeline);
+      if (tlAllowed) return next();
+    }
+    return res.status(403).json({ success: false, message: 'You do not have permission to view this timeline media.' });
+  }
+
   for (const { model, query } of modelsToCheck) {
     const doc = await model.findOne(query).populate('owner');
     if (doc) {
@@ -137,11 +159,16 @@ async function protectUploads(req, res, next) {
     }
   }
 
-  // Require authentication for any unindexed upload fallback
-  if (!reqId) {
-    return res.status(403).json({ success: false, message: 'Authentication required for private media.' });
+  const staged = await GuideStagingUpload.findOne({ url: cleanPath }).select('owner');
+  if (staged) {
+    if (reqId && String(staged.owner) === reqId) {
+      return next();
+    }
+    return res.status(403).json({ success: false, message: 'Staged attachment belongs to another user.' });
   }
-  return next();
+
+  // Fail closed for unindexed or orphaned files in /uploads
+  return res.status(403).json({ success: false, message: 'Media record not found or access denied.' });
 }
 
 module.exports = {

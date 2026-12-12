@@ -29,14 +29,14 @@ function getCountdownText(unlockDate) {
   return 'Unlocking very soon';
 }
 
-export default function TimeCapsulePage() {
+export default function TimeCapsulePage({ initialMode = 'all' }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { showToast } = useToast();
 
   const [letters, setLetters] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all'); // all | locked | unlocked
-  const [modeTab, setModeTab] = useState('all'); // all | date | manual
+  const [modeTab, setModeTab] = useState(initialMode); // all | date | manual
   const [composeOpen, setComposeOpen] = useState(searchParams.get('new') === '1');
   const [readingLetter, setReadingLetter] = useState(null);
   const [saving, setSaving] = useState(false);

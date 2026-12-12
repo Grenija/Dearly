@@ -2,11 +2,19 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const GuideConversation = require('../models/GuideConversation');
 const GuideFeedback = require('../models/GuideFeedback');
+const GuideStagingUpload = require('../models/GuideStagingUpload');
 const JournalEntry = require('../models/JournalEntry');
 const Memory = require('../models/Memory');
+const Album = require('../models/Album');
+const VoiceNote = require('../models/VoiceNote');
+const VisionBoard = require('../models/VisionBoard');
+const MemoryJar = require('../models/MemoryJar');
 const FaqItem = require('../models/FaqItem');
 const { getSettingsMap } = require('../models/SystemSetting');
 const { AppError, asyncHandler } = require('../utils/errors');
+const { sanitizeRichHtml, htmlToPlainText } = require('../middleware/sanitize');
+const { uploadBuffer, deleteMedia } = require('../services/storageService');
+const { signMediaFieldsDeep } = require('../utils/privacy');
 const {
   FEATURE_EXPLORER_GROUPS,
   GUIDE_TUTORIALS,
@@ -21,11 +29,86 @@ const {
   buildSystemPrompt,
 } = require('../utils/dearlyKnowledgeBase');
 
-async function callExternalAiProvider({ message, currentPage, history = [], kbHint = '' }) {
+const LUMI_PERSONALITIES = {
+  Sweetheart: {
+    id: 'Sweetheart',
+    label: 'Sweetheart',
+    summary: 'Warm, affectionate, gentle encouragement',
+    prefix: 'Sweetheart note:',
+    defaultExpression: 'loving',
+  },
+  Playful: {
+    id: 'Playful',
+    label: 'Playful',
+    summary: 'Lighthearted, bubbly, cheerful sparkle',
+    prefix: 'Sparkle note:',
+    defaultExpression: 'playful',
+  },
+  Calm: {
+    id: 'Calm',
+    label: 'Calm',
+    summary: 'Soothing, cozy, mindful companion',
+    prefix: 'Gentle note:',
+    defaultExpression: 'calm',
+  },
+  Curious: {
+    id: 'Curious',
+    label: 'Curious',
+    summary: 'Thoughtful explorer who loves stories',
+    prefix: 'Curious thought:',
+    defaultExpression: 'curious',
+  },
+  Elegant: {
+    id: 'Elegant',
+    label: 'Elegant',
+    summary: 'Poised, poetic, editorial grace',
+    prefix: 'Dearly note:',
+    defaultExpression: 'happy',
+  },
+};
+
+const LUMI_PERSONALITY_KEYS = Object.keys(LUMI_PERSONALITIES);
+
+function getUserLumiConfig(user) {
+  const raw = user?.preferences?.lumi || {};
+  const personality = LUMI_PERSONALITIES[raw.personality] ? raw.personality : 'Sweetheart';
+  return {
+    personality,
+    randomExpressionsEnabled: raw.randomExpressionsEnabled ?? true,
+    idleAnimationsEnabled: raw.idleAnimationsEnabled ?? true,
+    reducedMotion: raw.reducedMotion ?? false,
+    soundEnabled: raw.soundEnabled ?? false,
+  };
+}
+
+async function ensureAssignedLumiPersonality(user) {
+  if (!user) return getUserLumiConfig(null);
+  const existing = user.preferences?.lumi?.personality;
+  if (existing && LUMI_PERSONALITIES[existing]) {
+    return getUserLumiConfig(user);
+  }
+  const chosen = LUMI_PERSONALITY_KEYS[Math.floor(Math.random() * LUMI_PERSONALITY_KEYS.length)];
+  await User.findByIdAndUpdate(user._id, {
+    $set: {
+      'preferences.lumi': {
+        personality: chosen,
+        randomExpressionsEnabled: user.preferences?.lumi?.randomExpressionsEnabled ?? true,
+        idleAnimationsEnabled: user.preferences?.lumi?.idleAnimationsEnabled ?? true,
+        reducedMotion: user.preferences?.lumi?.reducedMotion ?? false,
+        soundEnabled: user.preferences?.lumi?.soundEnabled ?? false,
+      },
+    },
+  });
+  user.preferences = user.preferences || {};
+  user.preferences.lumi = { ...getUserLumiConfig(user), personality: chosen };
+  return user.preferences.lumi;
+}
+
+async function callExternalAiProvider({ message, currentPage, history = [], kbHint = '', personality = 'Sweetheart' }) {
   const safeContextNote = kbHint
     ? `\n\nMatched verified Dearly Help guidance (stay consistent with these exact routes and facts):\n${kbHint.slice(0, 900)}`
     : '';
-  const systemPrompt = `${buildSystemPrompt()}\n\nCurrent page viewed by user (non-sensitive route only): ${currentPage || '/app'}${safeContextNote}`;
+  const systemPrompt = `${buildSystemPrompt()}\n\nYou are Lumi (personality style: ${personality}).\nCurrent page viewed by user (non-sensitive route only): ${currentPage || '/app'}${safeContextNote}`;
 
   const trimmedHistory = (Array.isArray(history) ? history : [])
     .slice(-6)
@@ -167,9 +250,14 @@ exports.getFaqsAndContext = asyncHandler(async (req, res) => {
     categories = Array.from(grouped.entries()).map(([category, items]) => ({ category, items }));
   }
 
+  const lumiConfig = req.user ? await ensureAssignedLumiPersonality(req.user) : getUserLumiConfig(null);
+
   res.json({
     success: true,
-    assistantName: 'Dearly Guide',
+    assistantName: 'Lumi',
+    companionName: 'Lumi',
+    lumi: lumiConfig,
+    personalities: Object.values(LUMI_PERSONALITIES),
     aiAssistantEnabled: settings.aiAssistantEnabled !== false,
     welcomeMessage: settings.aiWelcomeMessage,
     aiProviderConfigured: Boolean(process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY),
@@ -247,6 +335,9 @@ exports.chatWithGuide = asyncHandler(async (req, res) => {
     lastContext: String(req.body.lastContext || ''),
   });
 
+  const lumiConfig = await ensureAssignedLumiPersonality(req.user);
+  const personalityMeta = LUMI_PERSONALITIES[lumiConfig.personality] || LUMI_PERSONALITIES.Sweetheart;
+
   let finalAnswer = kbMatch.answer;
   let provider = 'dearly-kb';
 
@@ -257,6 +348,7 @@ exports.chatWithGuide = asyncHandler(async (req, res) => {
         currentPage,
         history: effectiveHistory,
         kbHint: kbMatch.answer,
+        personality: lumiConfig.personality,
       });
       if (aiResult) {
         finalAnswer = aiResult.answer;
@@ -264,9 +356,13 @@ exports.chatWithGuide = asyncHandler(async (req, res) => {
       }
     } catch (err) {
       if (err instanceof AppError) throw err;
-      throw new AppError('Dearly Guide is temporarily unavailable. Please retry.', 503);
+      throw new AppError('Lumi is temporarily unavailable. Please retry.', 503);
     }
   }
+
+  let expression = personalityMeta.defaultExpression || 'happy';
+  if (kbMatch.tutorial) expression = 'focused';
+  else if (kbMatch.contextTopic === 'troubleshooting') expression = 'curious';
 
   const actions = Array.isArray(kbMatch.actions) ? kbMatch.actions : [];
   const suggestions = Array.isArray(kbMatch.suggestions) ? kbMatch.suggestions : [];
@@ -334,6 +430,8 @@ exports.chatWithGuide = asyncHandler(async (req, res) => {
     contextTopic,
     matchedRoutes,
     relatedPrompts: suggestions,
+    expression,
+    lumi: lumiConfig,
   });
 });
 
@@ -592,5 +690,406 @@ exports.completeOnboarding = asyncHandler(async (req, res) => {
     success: true,
     user: user.toSafeJSON(),
     onboarding,
+  });
+});
+
+exports.getCompanionSettings = asyncHandler(async (req, res) => {
+  const lumi = await ensureAssignedLumiPersonality(req.user);
+  res.json({
+    success: true,
+    name: 'Lumi',
+    lumi,
+    personalities: Object.values(LUMI_PERSONALITIES),
+  });
+});
+
+exports.updateCompanionSettings = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id).select('+password +journalLockPinHash');
+  if (!user) throw new AppError('Account not found.', 404);
+
+  const current = await ensureAssignedLumiPersonality(user);
+  const {
+    personality,
+    randomExpressionsEnabled,
+    idleAnimationsEnabled,
+    reducedMotion,
+    soundEnabled,
+  } = req.body || {};
+
+  if (personality !== undefined && !LUMI_PERSONALITIES[personality]) {
+    throw new AppError('Invalid Lumi personality option.', 400);
+  }
+
+  const nextLumi = {
+    personality: personality || current.personality,
+    randomExpressionsEnabled:
+      typeof randomExpressionsEnabled === 'boolean' ? randomExpressionsEnabled : current.randomExpressionsEnabled,
+    idleAnimationsEnabled:
+      typeof idleAnimationsEnabled === 'boolean' ? idleAnimationsEnabled : current.idleAnimationsEnabled,
+    reducedMotion: typeof reducedMotion === 'boolean' ? reducedMotion : current.reducedMotion,
+    soundEnabled: typeof soundEnabled === 'boolean' ? soundEnabled : current.soundEnabled,
+  };
+
+  user.preferences = user.preferences || {};
+  user.preferences.lumi = nextLumi;
+  await user.save({ validateBeforeSave: false });
+
+  res.json({
+    success: true,
+    message: 'Lumi companion preferences saved ♡',
+    lumi: nextLumi,
+    user: user.toSafeJSON(),
+  });
+});
+
+exports.stageAiAttachment = asyncHandler(async (req, res) => {
+  if (!req.file) {
+    throw new AppError('Please choose an image, video, or audio file to attach.', 400);
+  }
+  const mime = String(req.file.mimetype || '').toLowerCase();
+  const ext = String(req.file.originalname || '').toLowerCase().split('.').pop();
+  const forbiddenExt = new Set(['exe', 'bat', 'cmd', 'sh', 'msi', 'dll', 'js', 'html', 'htm', 'svg', 'php', 'ps1']);
+  if (forbiddenExt.has(ext)) {
+    throw new AppError('Executable or script files cannot be uploaded.', 400);
+  }
+
+  let mediaType = '';
+  if (mime.startsWith('image/') && !mime.includes('svg')) mediaType = 'image';
+  else if (mime.startsWith('video/')) mediaType = 'video';
+  else if (mime.startsWith('audio/')) mediaType = 'audio';
+  else throw new AppError('Only safe image, video, or audio attachments are supported here.', 400);
+
+  const uploaded = await uploadBuffer(req.file, 'dearly/ai-staging');
+  const staged = await GuideStagingUpload.create({
+    owner: req.user._id,
+    url: uploaded.url,
+    publicId: uploaded.publicId || '',
+    mediaType,
+    mimeType: mime,
+    originalName: String(req.file.originalname || 'attachment').slice(0, 160),
+    sizeBytes: uploaded.sizeBytes || req.file.size || 0,
+  });
+
+  res.status(201).json({
+    success: true,
+    attachment: signMediaFieldsDeep(staged, req.user._id),
+  });
+});
+
+exports.deleteStagedAttachment = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new AppError('Attachment not found.', 404);
+  }
+  const staged = await GuideStagingUpload.findOne({ _id: id, owner: req.user._id });
+  if (!staged) {
+    throw new AppError('Attachment not found.', 404);
+  }
+  if (!staged.consumedAt && staged.publicId) {
+    await deleteMedia(staged.publicId).catch(() => null);
+  }
+  await staged.deleteOne();
+  res.json({ success: true, message: 'Staged attachment cancelled and removed.' });
+});
+
+const DESTINATION_ROUTES = {
+  memory_photo: '/app/memories?tab=gallery',
+  memory_video: '/app/memories?tab=gallery',
+  album_create: '/app/memories?tab=gallery',
+  album_item: '/app/memories?tab=gallery',
+  journal: '/app/memories?tab=journal',
+  voice_note: '/app/memories?tab=voice',
+  memory_jar: '/app/memories?tab=jar',
+  vision_board: '/app/life?tab=vision-board',
+};
+
+function sanitizeSuggestionText(value = '', fallback = '') {
+  const clean = String(value || '').trim().replace(/\s+/g, ' ');
+  return clean || fallback;
+}
+
+exports.prepareAiAction = asyncHandler(async (req, res) => {
+  const { destination = '', message = '', attachmentIds = [], draft = {} } = req.body || {};
+  if (!DESTINATION_ROUTES[destination]) {
+    throw new AppError('Please choose a valid Dearly destination for this memory.', 400);
+  }
+
+  const validIds = (Array.isArray(attachmentIds) ? attachmentIds : []).filter((id) =>
+    mongoose.Types.ObjectId.isValid(id)
+  );
+  const stagedFiles = validIds.length
+    ? await GuideStagingUpload.find({ _id: { $in: validIds }, owner: req.user._id, consumedAt: null }).lean()
+    : [];
+
+  if (validIds.length !== stagedFiles.length) {
+    throw new AppError('One or more attached files could not be verified or were already saved.', 403);
+  }
+
+  const [albums, visionBoards] = await Promise.all([
+    Album.find({ owner: req.user._id }).select('title').sort({ createdAt: -1 }).limit(20).lean(),
+    VisionBoard.find({ owner: req.user._id, deletedAt: null }).select('title year').sort({ createdAt: -1 }).limit(10).lean(),
+  ]);
+
+  const firstFile = stagedFiles[0];
+  const baseName = firstFile?.originalName ? firstFile.originalName.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ') : '';
+  const defaultTitle = sanitizeSuggestionText(
+    draft.title,
+    sanitizeSuggestionText(message.slice(0, 60), baseName || 'Untitled Memory')
+  );
+  const defaultBody = sanitizeSuggestionText(draft.content || draft.description, sanitizeSuggestionText(message));
+
+  const missingFields = [];
+  if (destination === 'album_item' && albums.length > 0 && !draft.albumId) {
+    missingFields.push({ field: 'albumId', label: 'Choose target album' });
+  }
+  if (destination === 'album_item' && albums.length === 0) {
+    missingFields.push({ field: 'newAlbumTitle', label: 'Name for a new album' });
+  }
+  if (destination === 'album_create' && !draft.title && !baseName) {
+    missingFields.push({ field: 'title', label: 'Album title' });
+  }
+  if (destination === 'memory_jar' && !defaultBody) {
+    missingFields.push({ field: 'content', label: 'Short memory note for your jar' });
+  }
+
+  // Compatibility warnings
+  const warnings = [];
+  if ((destination === 'vision_board' || destination === 'memory_photo') && stagedFiles.some((f) => f.mediaType !== 'image')) {
+    warnings.push('This destination works best with photo attachments.');
+  }
+  if (destination === 'memory_video' && stagedFiles.some((f) => f.mediaType !== 'video')) {
+    warnings.push('Please attach a video file for Video Memory.');
+  }
+  if (destination === 'voice_note' && stagedFiles.some((f) => f.mediaType !== 'audio')) {
+    warnings.push('Please attach an audio recording for Voice Memories.');
+  }
+
+  const preview = {
+    destination,
+    destinationRoute: DESTINATION_ROUTES[destination],
+    title: defaultTitle,
+    content: defaultBody,
+    tags: Array.isArray(draft.tags) ? draft.tags : [],
+    visibility: ['only_me', 'followers', 'public'].includes(draft.visibility)
+      ? draft.visibility
+      : req.user.preferences?.defaultVisibility === 'public'
+        ? 'public'
+        : 'only_me',
+    albumId: draft.albumId || albums[0]?._id || '',
+    newAlbumTitle: draft.newAlbumTitle || '',
+    visionBoardId: draft.visionBoardId || visionBoards[0]?._id || '',
+    mood: draft.mood || 'Peaceful',
+    jarCategory: draft.jarCategory || 'Happy Moment',
+    attachments: signMediaFieldsDeep(stagedFiles, req.user._id),
+  };
+
+  res.json({
+    success: true,
+    requiresConfirmation: true,
+    preview,
+    missingFields,
+    warnings,
+    albums,
+    visionBoards,
+  });
+});
+
+exports.confirmAiAction = asyncHandler(async (req, res) => {
+  const { confirmed, destination, attachmentIds = [], data = {} } = req.body || {};
+  if (confirmed !== true) {
+    throw new AppError('Explicit confirmation is required before saving anything to Dearly.', 400);
+  }
+  if (!DESTINATION_ROUTES[destination]) {
+    throw new AppError('Unsupported save destination.', 400);
+  }
+
+  const validIds = (Array.isArray(attachmentIds) ? attachmentIds : []).filter((id) =>
+    mongoose.Types.ObjectId.isValid(id)
+  );
+
+  let stagedFiles = [];
+  if (validIds.length > 0) {
+    const ownedDocs = await GuideStagingUpload.find({ _id: { $in: validIds }, owner: req.user._id });
+    if (ownedDocs.length !== validIds.length) {
+      throw new AppError('You are not authorized to save one or more selected attachments.', 403);
+    }
+    const alreadyConsumed = ownedDocs.find((d) => d.consumedAt && d.consumedRecordId);
+    if (alreadyConsumed) {
+      return res.json({
+        success: true,
+        alreadySaved: true,
+        message: 'Already saved to your Dearly sanctuary ♡',
+        destinationRoute: DESTINATION_ROUTES[alreadyConsumed.consumedDestination || destination],
+        recordId: alreadyConsumed.consumedRecordId,
+      });
+    }
+    stagedFiles = ownedDocs;
+  }
+
+  const visibility = ['only_me', 'private', 'followers', 'public'].includes(data.visibility)
+    ? data.visibility
+    : 'only_me';
+  const tags = Array.isArray(data.tags)
+    ? data.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 12)
+    : String(data.tags || '')
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean)
+        .slice(0, 12);
+  const title = sanitizeSuggestionText(data.title, 'Saved with Lumi');
+  const textBody = sanitizeSuggestionText(data.content || data.description, '');
+  const firstFile = stagedFiles[0] || null;
+
+  let recordId = null;
+
+  if (destination === 'memory_photo' || destination === 'memory_video' || destination === 'album_item') {
+    if (!firstFile) {
+      throw new AppError('Please attach a photo or video first.', 400);
+    }
+    if (!['image', 'video'].includes(firstFile.mediaType)) {
+      throw new AppError('Selected attachment is not an image or video.', 400);
+    }
+
+    let targetAlbumId = null;
+    if (destination === 'album_item') {
+      if (data.albumId && mongoose.Types.ObjectId.isValid(data.albumId)) {
+        const album = await Album.findOne({ _id: data.albumId, owner: req.user._id });
+        if (!album) throw new AppError('Selected album not found.', 404);
+        targetAlbumId = album._id;
+      } else {
+        const createdAlbum = await Album.create({
+          owner: req.user._id,
+          title: sanitizeSuggestionText(data.newAlbumTitle, 'Lumi Album'),
+          coverUrl: firstFile.mediaType === 'image' ? firstFile.url : '',
+          visibility: visibility === 'only_me' ? 'private' : visibility,
+        });
+        targetAlbumId = createdAlbum._id;
+      }
+    }
+
+    const mem = await Memory.create({
+      owner: req.user._id,
+      title,
+      description: textBody,
+      mediaUrl: firstFile.url,
+      publicId: firstFile.publicId || '',
+      mediaType: firstFile.mediaType === 'video' ? 'video' : 'photo',
+      sizeBytes: firstFile.sizeBytes || 0,
+      album: targetAlbumId,
+      tags,
+      visibility,
+      memoryDate: new Date(),
+    });
+    recordId = mem._id;
+  } else if (destination === 'album_create') {
+    const cover = stagedFiles.find((f) => f.mediaType === 'image');
+    const album = await Album.create({
+      owner: req.user._id,
+      title,
+      description: textBody,
+      coverUrl: cover ? cover.url : '',
+      coverPublicId: cover ? cover.publicId : '',
+      tags,
+      visibility: visibility === 'only_me' ? 'private' : visibility,
+    });
+    recordId = album._id;
+  } else if (destination === 'journal') {
+    const cleanHtml = sanitizeRichHtml(textBody || title);
+    const plainText = htmlToPlainText(cleanHtml);
+    const entry = await JournalEntry.create({
+      owner: req.user._id,
+      title,
+      content: cleanHtml,
+      plainText,
+      mood: data.mood || 'Peaceful',
+      emotionTags: tags,
+      visibility: visibility === 'only_me' ? 'private' : visibility,
+      photos: stagedFiles
+        .filter((f) => f.mediaType === 'image')
+        .map((f) => ({ url: f.url, publicId: f.publicId || '', sizeBytes: f.sizeBytes || 0 })),
+      videos: stagedFiles
+        .filter((f) => f.mediaType === 'video')
+        .map((f) => ({ url: f.url, publicId: f.publicId || '', sizeBytes: f.sizeBytes || 0 })),
+      voiceNotes: stagedFiles
+        .filter((f) => f.mediaType === 'audio')
+        .map((f) => ({ url: f.url, publicId: f.publicId || '', sizeBytes: f.sizeBytes || 0 })),
+      entryDate: new Date(),
+    });
+    recordId = entry._id;
+  } else if (destination === 'voice_note') {
+    if (!firstFile || firstFile.mediaType !== 'audio') {
+      throw new AppError('Please attach an audio recording for Voice Memories.', 400);
+    }
+    const voice = await VoiceNote.create({
+      owner: req.user._id,
+      title,
+      description: textBody,
+      category: 'Voice Note',
+      noteType: 'audio',
+      audioUrl: firstFile.url,
+      publicId: firstFile.publicId || '',
+      sizeBytes: firstFile.sizeBytes || 0,
+      visibility: visibility === 'only_me' ? 'private' : visibility,
+      recordedAt: new Date(),
+    });
+    recordId = voice._id;
+  } else if (destination === 'memory_jar') {
+    const photo = stagedFiles.find((f) => f.mediaType === 'image');
+    const jarNote = await MemoryJar.create({
+      owner: req.user._id,
+      note: textBody || title,
+      category: data.jarCategory || 'Happy Moment',
+      tags,
+      photoUrl: photo ? photo.url : '',
+      photoPublicId: photo ? photo.publicId : '',
+      visibility,
+      memoryDate: new Date(),
+    });
+    recordId = jarNote._id;
+  } else if (destination === 'vision_board') {
+    let board = null;
+    if (data.visionBoardId && mongoose.Types.ObjectId.isValid(data.visionBoardId)) {
+      board = await VisionBoard.findOne({ _id: data.visionBoardId, owner: req.user._id, deletedAt: null });
+    }
+    if (!board) {
+      board = await VisionBoard.create({
+        owner: req.user._id,
+        title: `${new Date().getFullYear()} Vision Board`,
+        year: new Date().getFullYear(),
+        background: 'blush-linen',
+        items: [],
+        visibility: visibility === 'only_me' ? 'only_me' : visibility,
+      });
+    }
+    const imageFile = stagedFiles.find((f) => f.mediaType === 'image');
+    board.items.push({
+      id: new mongoose.Types.ObjectId().toString(),
+      itemType: imageFile ? 'image' : 'affirmation',
+      text: textBody || title,
+      imageUrl: imageFile ? imageFile.url : '',
+      publicId: imageFile ? imageFile.publicId : '',
+      stickerIcon: '✨',
+      color: 'blush',
+      x: 24 + ((board.items.length * 14) % 45),
+      y: 22 + ((board.items.length * 12) % 45),
+    });
+    await board.save();
+    recordId = board._id;
+  }
+
+  if (stagedFiles.length > 0) {
+    const now = new Date();
+    await GuideStagingUpload.updateMany(
+      { _id: { $in: stagedFiles.map((f) => f._id) } },
+      { $set: { consumedAt: now, consumedRecordId: recordId, consumedDestination: destination } }
+    );
+  }
+
+  res.status(201).json({
+    success: true,
+    message: 'Saved safely to your Dearly sanctuary ♡',
+    destination,
+    destinationRoute: DESTINATION_ROUTES[destination],
+    recordId,
   });
 });

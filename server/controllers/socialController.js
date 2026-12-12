@@ -60,7 +60,7 @@ async function createDedupedNotification({ owner, sender, type, title, message, 
 async function resolveTargetAndCheckPermission(targetType, targetId, viewer) {
   if (targetType === 'profile') {
     const ownerDoc = await User.findById(targetId);
-    if (!ownerDoc || ownerDoc.accountStatus === 'suspended') {
+    if (!ownerDoc || (ownerDoc.accountStatus && ownerDoc.accountStatus !== 'active')) {
       throw new AppError('Profile not found.', 404);
     }
     const viewerId = viewer?._id ? String(viewer._id) : null;
@@ -91,12 +91,13 @@ async function resolveTargetAndCheckPermission(targetType, targetId, viewer) {
 }
 
 exports.discoverUsers = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
   const viewerId = req.user?._id || null;
   const q = String(req.query.q || '').trim();
   const blockedIds = viewerId ? await getBlockedUserIds(viewerId) : [];
 
   const filter = {
-    accountStatus: { $ne: 'suspended' },
+    accountStatus: 'active',
     isEmailVerified: true,
     _id: { $nin: [...(viewerId ? [viewerId] : []), ...blockedIds] },
   };
@@ -155,12 +156,13 @@ exports.discoverUsers = asyncHandler(async (req, res) => {
 });
 
 exports.explorePublicMemories = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
   const viewerId = req.user?._id || null;
   const blockedIds = viewerId ? await getBlockedUserIds(viewerId) : [];
 
   const publicOwners = await User.find({
     accountPrivacy: 'public',
-    accountStatus: { $ne: 'suspended' },
+    accountStatus: 'active',
     isEmailVerified: true,
     _id: { $nin: blockedIds },
   })
@@ -174,16 +176,33 @@ exports.explorePublicMemories = asyncHandler(async (req, res) => {
     return res.json({ success: true, items: [] });
   }
 
-  const [memories, books, chapters] = await Promise.all([
-    Memory.find({ owner: { $in: ownerIds }, visibility: 'public', deletedAt: null })
+  const [memories, journals, books, chapters] = await Promise.all([
+    Memory.find({ owner: { $in: ownerIds }, visibility: 'public', deletedAt: null, isHiddenByModeration: { $ne: true } })
       .sort({ memoryDate: -1 })
       .limit(24)
       .lean(),
-    Book.find({ owner: { $in: ownerIds }, visibility: 'public' })
+    JournalEntry.find({
+      owner: { $in: ownerIds },
+      visibility: 'public',
+      deletedAt: null,
+      isDraft: false,
+      isPinLocked: false,
+      isHiddenByModeration: { $ne: true },
+    })
+      .sort({ entryDate: -1 })
+      .limit(18)
+      .lean(),
+    Book.find({ owner: { $in: ownerIds }, visibility: 'public', isHiddenByModeration: { $ne: true } })
       .sort({ updatedAt: -1 })
       .limit(12)
       .lean(),
-    LifeChapter.find({ owner: { $in: ownerIds }, visibility: 'public', deletedAt: null, isArchived: false })
+    LifeChapter.find({
+      owner: { $in: ownerIds },
+      visibility: 'public',
+      deletedAt: null,
+      isArchived: false,
+      isHiddenByModeration: { $ne: true },
+    })
       .sort({ updatedAt: -1 })
       .limit(12)
       .lean(),
@@ -199,6 +218,16 @@ exports.explorePublicMemories = asyncHandler(async (req, res) => {
       mediaType: m.mediaType,
       date: m.memoryDate || m.createdAt,
       owner: signMediaFieldsDeep(ownerMap.get(String(m.owner)), viewerId),
+    })),
+    ...journals.map((j) => ({
+      itemType: 'journal',
+      _id: j._id,
+      title: j.title,
+      subtitle: j.content ? j.content.replace(/<[^>]+>/g, '').slice(0, 140) : `${j.category || 'Journal'} · ${j.mood || 'Peaceful'}`,
+      mediaUrl: signMediaFieldsDeep(j.photos?.[0]?.url || '', viewerId),
+      mediaType: 'journal',
+      date: j.entryDate || j.createdAt,
+      owner: signMediaFieldsDeep(ownerMap.get(String(j.owner)), viewerId),
     })),
     ...books.map((b) => ({
       itemType: 'book',

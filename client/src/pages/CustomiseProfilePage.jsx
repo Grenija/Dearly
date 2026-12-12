@@ -253,8 +253,8 @@ export default function CustomiseProfilePage() {
               onChange={(e) => setForm((f) => ({ ...f, birthdayVisibility: e.target.value }))}
               className="dearly-input"
             >
-              <option value="only_me">Only Me (Private)</option>
-              <option value="followers">Approved Followers</option>
+              <option value="only_me">Only Me</option>
+              <option value="followers">Followers</option>
               <option value="public">Public</option>
             </select>
           </div>

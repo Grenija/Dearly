@@ -37,11 +37,17 @@ export default function VisibilitySelector({ visibility, onChange, allowedUserna
         onChange={(e) => onChange(e.target.value)}
         className="dearly-input text-xs"
       >
-        <option value="only_me">Only Me (Private)</option>
-        <option value="followers">Approved Followers</option>
-        <option value="public">Public (Subject to account privacy)</option>
-        <option value="selected_people">Selected People Only</option>
+        <option value="only_me">Only Me</option>
+        <option value="followers">Followers</option>
+        <option value="public">Public</option>
+        <option value="selected_people">Selected People</option>
       </select>
+      <p className="text-[11px] text-muted leading-snug">
+        {normalized === 'only_me' && 'Visible only to you.'}
+        {normalized === 'followers' && 'Visible to your approved followers.'}
+        {normalized === 'public' && 'Visible publicly when your account is Public (followers-only if your account is Private).'}
+        {normalized === 'selected_people' && 'Visible only to the specific people you allow below.'}
+      </p>
       {normalized === 'selected_people' && onAllowedChange && (
         <input
           type="text"

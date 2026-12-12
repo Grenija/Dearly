@@ -598,7 +598,15 @@ export default function GalleryPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setEditingMemory(viewerItem);
+                    setEditingMemory({
+                      ...viewerItem,
+                      allowedUsernames: Array.isArray(viewerItem.allowedUsers)
+                        ? viewerItem.allowedUsers
+                            .map((u) => (typeof u === 'object' ? u.username : ''))
+                            .filter(Boolean)
+                            .join(', ')
+                        : viewerItem.allowedUsernames || '',
+                    });
                     setViewerItem(null);
                   }}
                   className="dearly-btn-soft flex-1"

@@ -96,7 +96,7 @@ function canSeeBirthday({ viewerId, ownerDoc, isFollower }) {
 async function buildProfilePayload(ownerDoc, viewerId, overrideConfig = null) {
   const isOwner = viewerId && String(viewerId) === String(ownerDoc._id);
   const isBlocked = viewerId && !isOwner ? await isBlockedBetween(viewerId, ownerDoc._id) : false;
-  if (isBlocked || ownerDoc.accountStatus === 'suspended') {
+  if (isBlocked || (ownerDoc.accountStatus && ownerDoc.accountStatus !== 'active')) {
     throw new AppError('Profile not found.', 404);
   }
 
@@ -213,6 +213,7 @@ async function buildProfilePayload(ownerDoc, viewerId, overrideConfig = null) {
 }
 
 exports.getProfileByUsername = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
   const username = String(req.params.username || '').toLowerCase().trim();
   const ownerDoc = await User.findOne({ username }).lean();
   if (!ownerDoc) {

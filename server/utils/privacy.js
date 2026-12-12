@@ -114,7 +114,8 @@ function evaluateContentVisibility({ viewerId, ownerDoc, item, isFollower = fals
 
   if (viewerStr && viewerStr === ownerId) return true;
   if (isBlocked) return false;
-  if (ownerDoc.accountStatus === 'suspended') return false;
+  if (ownerDoc.accountStatus && ownerDoc.accountStatus !== 'active') return false;
+  if (item.isHiddenByModeration || item.isDraft || item.isPinLocked) return false;
 
   const vis = normalizeVisibility(item.visibility);
 
@@ -166,6 +167,7 @@ function canViewProfileSection({ viewerId, ownerDoc, section, isFollower = false
 
   if (viewerStr && viewerStr === ownerId) return true;
   if (isBlocked) return false;
+  if (ownerDoc.accountStatus && ownerDoc.accountStatus !== 'active') return false;
 
   const vis = normalizeVisibility(section.visibility || 'public');
   if (vis === 'only_me') return false;

@@ -63,7 +63,12 @@ exports.getMemories = asyncHandler(async (req, res) => {
   const skip = (pageNum - 1) * limitNum;
 
   const [memories, total] = await Promise.all([
-    Memory.find(filter).populate('album', 'title').sort({ memoryDate: -1, createdAt: -1 }).skip(skip).limit(limitNum),
+    Memory.find(filter)
+      .populate('album', 'title')
+      .populate('allowedUsers', 'username name')
+      .sort({ memoryDate: -1, createdAt: -1 })
+      .skip(skip)
+      .limit(limitNum),
     Memory.countDocuments(filter),
   ]);
 

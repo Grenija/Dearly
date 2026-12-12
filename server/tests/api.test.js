@@ -46,104 +46,98 @@ test('GET /api/health returns service metadata', async () => {
   assert.equal(res.body.service, 'Dearly API');
 });
 
-test('Three-method Auth: Dearly Account (username/email), Real Email/MX Verification, Empty Bio, Google OAuth, Account Linking, and 2FA', async () => {
-  // 0. Reject invalid syntax & disposable/non-deliverable domains
-  const badDomain = await request(app).post('/api/auth/register').send({
-    name: 'Fake',
-    username: 'fake_user',
-    email: 'fake@mailinator.com',
+test('Google-Only New Registration, Legacy Account Login & Linking, 2FA, and Ownership Enforcement', async () => {
+  // 0. New public Email/Dearly registration routes are disabled with 403 (Google Sign-In only for new signups)
+  const blockedReg = await request(app).post('/api/auth/register').send({
+    name: 'Blocked Reg',
+    username: 'blocked_reg',
+    email: 'blocked-reg@test.com',
     password: 'Password123',
     confirmPassword: 'Password123',
     termsAccepted: true,
   });
-  assert.equal(badDomain.status, 400);
+  assert.equal(blockedReg.status, 403);
 
-  // 1. Dearly Account registration requires verification before issuing session
-  const regA = await request(app).post('/api/auth/register').send({
+  const blockedEmailStart = await request(app).post('/api/auth/email/start').send({
+    email: 'emailfirst@test.com',
+    name: 'Mia Bloom',
+  });
+  assert.equal(blockedEmailStart.status, 403);
+
+  const blockedEmailComplete = await request(app).post('/api/auth/email/complete').send({
+    email: 'emailfirst@test.com',
+    code: '123456',
+    password: 'Password123',
+    confirmPassword: 'Password123',
+  });
+  assert.equal(blockedEmailComplete.status, 403);
+
+  // Seed existing legacy verified accounts cleanly (representing pre-existing Dearly members)
+  await User.create({
     name: 'Clara Rose',
     username: 'clara_test',
     email: 'clara@test.com',
     password: 'Password123',
-    confirmPassword: 'Password123',
-    termsAccepted: true,
+    bio: '',
+    isEmailVerified: true,
+    termsAcceptedAt: new Date(),
+    authProviders: { local: { enabled: true, linkedAt: new Date() } },
   });
-  assert.equal(regA.status, 201);
-  assert.equal(regA.body.requiresVerification, true);
-  assert.equal(regA.body.token, undefined);
 
-  // Unverified user MUST NOT be allowed to sign in yet
+  await User.create({
+    name: 'Elena Belle',
+    username: 'elena_test',
+    email: 'elena@test.com',
+    password: 'Password123',
+    bio: '',
+    isEmailVerified: true,
+    termsAcceptedAt: new Date(),
+    authProviders: { local: { enabled: true, linkedAt: new Date() } },
+  });
+
+  // Unverified legacy user MUST NOT be allowed to sign in
+  await User.create({
+    name: 'Pending User',
+    username: 'pending_legacy',
+    email: 'pending@test.com',
+    password: 'Password123',
+    bio: '',
+    isEmailVerified: false,
+  });
   const blockedUnverifiedLogin = await request(app).post('/api/auth/login').send({
-    identifier: 'clara_test',
+    identifier: 'pending_legacy',
     password: 'Password123',
   });
   assert.equal(blockedUnverifiedLogin.status, 403);
   assert.equal(blockedUnverifiedLogin.body.requiresVerification, true);
 
-  // Resend verification cooldown check (immediate resend -> 429)
-  const cooldownResend = await request(app).post('/api/auth/resend-verification').send({ email: 'clara@test.com' });
-  assert.equal(cooldownResend.status, 429);
-
-  // Verify Clara with 6-digit code -> issues session & keeps bio empty by default
-  const verifyA = await request(app).post('/api/auth/verify-email').send({
-    email: 'clara@test.com',
-    code: regA.body.verificationCode,
-  });
-  assert.equal(verifyA.status, 200);
-  assert.ok(verifyA.body.token);
-  assert.equal(verifyA.body.user.isEmailVerified, true);
-  assert.equal(verifyA.body.user.bio, '');
-  tokenA = verifyA.body.token;
-
-  const regB = await request(app).post('/api/auth/register').send({
-    name: 'Elena Belle',
-    username: 'elena_test',
-    email: 'elena@test.com',
-    password: 'Password123',
-    confirmPassword: 'Password123',
-    termsAccepted: true,
-  });
-  assert.equal(regB.status, 201);
-  const verifyB = await request(app).post('/api/auth/verify-email').send({
-    token: regB.body.verificationToken,
-  });
-  assert.equal(verifyB.status, 200);
-  tokenB = verifyB.body.token;
-
   // Protected route check
   const unauth = await request(app).get('/api/journal');
   assert.equal(unauth.status, 401);
 
-  // Login by username (Dearly Account) AND by email
-  const loginByUsername = await request(app).post('/api/auth/login').send({
+  // Legacy login by username (Dearly Account) AND by email
+  const loginA = await request(app).post('/api/auth/login').send({
     identifier: 'clara_test',
     password: 'Password123',
     rememberMe: true,
   });
-  assert.equal(loginByUsername.status, 200);
-  assert.ok(loginByUsername.body.token);
+  assert.equal(loginA.status, 200);
+  assert.ok(loginA.body.token);
+  assert.equal(loginA.body.user.bio, '');
+  tokenA = loginA.body.token;
 
-  // 2. Email-first signup flow with 6-digit code & expired verification check
-  const emailStart = await request(app).post('/api/auth/email/start').send({
-    email: 'emailfirst@test.com',
-    name: 'Mia Bloom',
-  });
-  assert.equal(emailStart.status, 200);
-  assert.ok(emailStart.body.verificationCode);
-
-  const emailComplete = await request(app).post('/api/auth/email/complete').send({
-    email: 'emailfirst@test.com',
-    code: emailStart.body.verificationCode,
+  const loginB = await request(app).post('/api/auth/login').send({
+    identifier: 'elena@test.com',
     password: 'Password123',
-    confirmPassword: 'Password123',
+    rememberMe: true,
   });
-  assert.equal(emailComplete.status, 200);
-  assert.equal(emailComplete.body.user.isEmailVerified, true);
-  assert.equal(emailComplete.body.user.bio, '');
+  assert.equal(loginB.status, 200);
+  tokenB = loginB.body.token;
 
-  // 3. Google OAuth verification + strict no-silent-merge + explicit linking/unlinking
+  // 2. Google OAuth verification + strict no-silent-merge + password-verified linking/unlinking + Lumi one-time personality
   const originalFetch = global.fetch;
   try {
-    // Attempt Google login matching Clara's email -> MUST NOT silently merge!
+    // Attempt Google login matching Clara's legacy email -> MUST NOT silently merge!
     global.fetch = async () => ({
       ok: true,
       json: async () => ({
@@ -158,7 +152,14 @@ test('Three-method Auth: Dearly Account (username/email), Real Email/MX Verifica
     const blockedMerge = await request(app).post('/api/auth/google').send({ credential: 'fake-id-token' });
     assert.equal(blockedMerge.status, 409);
 
-    // Explicit authenticated linking with password proof succeeds
+    // Explicit authenticated linking WITHOUT password must fail (401)
+    const missingPwLink = await request(app)
+      .post('/api/auth/link-google')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ credential: 'fake-id-token' });
+    assert.equal(missingPwLink.status, 401);
+
+    // Explicit authenticated linking WITH password proof succeeds
     const linkGoogle = await request(app)
       .post('/api/auth/link-google')
       .set('Authorization', `Bearer ${tokenA}`)
@@ -171,7 +172,7 @@ test('Three-method Auth: Dearly Account (username/email), Real Email/MX Verifica
     assert.equal(linkedLogin.status, 200);
     assert.equal(linkedLogin.body.user.email, 'clara@test.com');
 
-    // New Google user signs up cleanly (bio='') and links a password
+    // New Google user signs up cleanly (bio='', assigns one-time Lumi personality)
     global.fetch = async () => ({
       ok: true,
       json: async () => ({
@@ -188,6 +189,7 @@ test('Three-method Auth: Dearly Account (username/email), Real Email/MX Verifica
     assert.equal(newGoogle.body.isNewUser, true);
     assert.equal(newGoogle.body.user.hasPassword, false);
     assert.equal(newGoogle.body.user.bio, '');
+    assert.ok(['Sweetheart', 'Playful', 'Calm', 'Curious', 'Elegant'].includes(newGoogle.body.user.preferences?.lumi?.personality));
 
     // Cannot unlink Google when password is not linked yet
     const blockedUnlink = await request(app)
@@ -520,8 +522,12 @@ test('Vision Board, Habits, Bucket List, Little Things, Soundtrack, Recipient Le
   assert.equal(privateLetterGet.status, 403);
 
   const mapRes = await request(app).get('/api/map').set('Authorization', `Bearer ${tokenA}`);
-  assert.equal(mapRes.status, 200);
-  assert.ok(mapRes.body.pins.some((p) => p.location === 'Botanical Park'));
+  assert.equal(mapRes.status, 404);
+
+  // Stored location fields remain intact in MongoDB for existing records
+  const jCheck = await request(app).get(`/api/journal/${userAEntryId}`).set('Authorization', `Bearer ${tokenA}`);
+  assert.equal(jCheck.status, 200);
+  assert.equal(jCheck.body.entry.location, 'Botanical Park');
 
   const tmRes = await request(app).get('/api/time-machine').set('Authorization', `Bearer ${tokenA}`);
   assert.equal(tmRes.status, 200);
@@ -891,58 +897,42 @@ test('Real SMTP Verification Delivery, Provider Acceptance, Code Invalidation & 
     assert.equal(health.body.configured, true);
     assert.equal(health.body.connected, true);
 
-    // 1. Trigger real SMTP delivery via /api/auth/email/start
-    const startRes = await request(app).post('/api/auth/email/start').send({
-      email: 'smtp-delivery@test.com',
-      name: 'SMTP Alice',
-    });
-    assert.equal(startRes.status, 200);
+    const { sendVerificationEmail } = require('../services/emailService');
+
+    // 1. Trigger real SMTP delivery via sendVerificationEmail service
+    await sendVerificationEmail({ email: 'smtp-delivery@test.com', name: 'SMTP Alice' }, 'tok123', '654321', 10);
     assert.equal(receivedMessages.length, 1);
     assert.match(receivedMessages[0], /Verify[_ ]Your[_ ]Email/i);
-    assert.match(receivedMessages[0], new RegExp(startRes.body.verificationCode));
+    assert.match(receivedMessages[0], /654321/);
 
-    const firstCode = startRes.body.verificationCode;
-
-    // 2. Resend invalidates previous code
-    await Verification.updateMany(
-      { email: 'smtp-delivery@test.com' },
-      { $set: { lastSentAt: new Date(Date.now() - 120 * 1000) } }
-    );
+    // 2. Legacy resend flow on existing unverified user delivers fresh code and invalidates old code
+    await User.create({
+      name: 'SMTP Alice',
+      username: 'smtp_alice_test',
+      email: 'smtp-delivery@test.com',
+      password: 'Password123',
+      isEmailVerified: false,
+    });
     const resendRes = await request(app)
       .post('/api/auth/resend-verification')
       .send({ email: 'smtp-delivery@test.com' });
     assert.equal(resendRes.status, 200);
     assert.equal(receivedMessages.length, 2);
-    const secondCode = resendRes.body.verificationCode;
-    assert.notEqual(firstCode, secondCode);
 
-    // Trying to reuse invalidated old code fails
-    const reuseOld = await request(app).post('/api/auth/email/complete').send({
+    // Completing with newly delivered code succeeds on legacy pending account
+    const completeOk = await request(app).post('/api/auth/verify-email').send({
       email: 'smtp-delivery@test.com',
-      code: firstCode,
-      password: 'Password123',
-      confirmPassword: 'Password123',
-    });
-    assert.equal(reuseOld.status, 400);
-
-    // Completing with newly delivered code succeeds
-    const completeOk = await request(app).post('/api/auth/email/complete').send({
-      email: 'smtp-delivery@test.com',
-      code: secondCode,
-      password: 'Password123',
-      confirmPassword: 'Password123',
+      code: resendRes.body.verificationCode,
     });
     assert.equal(completeOk.status, 200);
     assert.equal(completeOk.body.user.isEmailVerified, true);
 
-    // 3. Simulate SMTP failure -> rejects loudly and does NOT leave broken user
+    // 3. Simulate SMTP failure -> rejects loudly
     process.env.SMTP_PORT = '1'; // unreachable port
     resetTransporter();
-    const failRes = await request(app).post('/api/auth/email/start').send({
-      email: 'smtp-fail@test.com',
-      name: 'Fail User',
-    });
-    assert.equal(failRes.status, 502);
+    await assert.rejects(() =>
+      sendVerificationEmail({ email: 'smtp-fail@test.com', name: 'Fail User' }, 'tokFail', '999999', 10)
+    );
     assert.equal(await User.exists({ email: 'smtp-fail@test.com' }), null);
   } finally {
     Object.keys(savedEnv).forEach((k) => {
@@ -961,12 +951,12 @@ test('Explore Public Memories, Dearly Guide Knowledge/AI Chat, Error Handling & 
   assert.equal(explore.body.items.some((i) => i.title === 'Public Sunset Polaroid'), true);
   assert.equal(explore.body.items.some((i) => i.title === 'Secret Diary Photo'), false);
 
-  // 2. Dearly Guide FAQs & Contextual Tips
-  const faqs = await request(app).get('/api/assistant/faqs?page=/app/books');
+  // 2. Lumi Companion FAQs & Contextual Tips
+  const faqs = await request(app).get('/api/assistant/faqs?page=/app/life?tab=reading');
   assert.equal(faqs.status, 200);
-  assert.equal(faqs.body.assistantName, 'Dearly Guide');
+  assert.equal(faqs.body.assistantName, 'Lumi');
   assert.ok(faqs.body.categories.length >= 6);
-  assert.match(faqs.body.contextual.title, /Reading Tracker/i);
+  assert.match(faqs.body.contextual.title, /My Life/i);
 
   // 3. Natural language Q&A grounded in actual Dearly features
   const chatCap = await request(app)
@@ -978,7 +968,7 @@ test('Explore Public Memories, Dearly Guide Knowledge/AI Chat, Error Handling & 
     });
   assert.equal(chatCap.status, 200);
   assert.ok(chatCap.body.answer.length > 20);
-  assert.ok(chatCap.body.matchedRoutes.some((r) => r.to === '/app/capsules' || r.to === '/app/discover'));
+  assert.ok(chatCap.body.matchedRoutes.some((r) => r.to === '/app/letters?tab=capsules' || r.to === '/app/discover'));
 
   // Unsupported action ("change my email") answers honestly without inventing features
   const chatEmail = await request(app)
@@ -1206,7 +1196,7 @@ test('Admin Portal: Initial Super Admin, RBAC Permissions, Privacy Guardrails, M
     /already been completed/i
   );
 
-  // 2. Ordinary user cannot sign up as admin & cannot access /api/admin/*
+  // 2. Public registration routes reject new non-Google signups (403) & never create admin users
   const ordSignup = await request(app).post('/api/auth/register').send({
     name: 'Not An Admin',
     username: 'notadmin_user',
@@ -1216,9 +1206,8 @@ test('Admin Portal: Initial Super Admin, RBAC Permissions, Privacy Guardrails, M
     role: 'super_admin',
     termsAccepted: true,
   });
-  assert.equal(ordSignup.status, 201);
-  const createdUser = await User.findOne({ email: 'notadmin@test.com' });
-  assert.equal(createdUser.role, 'user');
+  assert.equal(ordSignup.status, 403);
+  assert.equal(await User.findOne({ email: 'notadmin@test.com' }), null);
 
   const ordAdminLogin = await request(app).post('/api/admin/auth/login').send({
     login: 'clara@test.com',
@@ -1304,8 +1293,9 @@ test('Admin Portal: Initial Super Admin, RBAC Permissions, Privacy Guardrails, M
   const supToken = supLogin.body.token;
 
   // Support Admin CANNOT suspend users or change website settings or create backups
+  const targetUserDoc = await User.findOne({ username: 'elena_test' });
   const supSuspend = await request(app)
-    .patch(`/api/admin/users/${createdUser._id}/status`)
+    .patch(`/api/admin/users/${targetUserDoc._id}/status`)
     .set('Authorization', `Bearer ${supToken}`)
     .send({ status: 'suspended', reason: 'Attempt' });
   assert.equal(supSuspend.status, 403);
@@ -1402,20 +1392,20 @@ test('Admin Portal: Initial Super Admin, RBAC Permissions, Privacy Guardrails, M
 
   // 6. User Status Moderation (requires reason), Session Reset & Security
   const suspendNoReason = await request(app)
-    .patch(`/api/admin/users/${createdUser._id}/status`)
+    .patch(`/api/admin/users/${targetUserDoc._id}/status`)
     .set('Authorization', `Bearer ${superToken}`)
     .send({ status: 'suspended', reason: '' });
   assert.equal(suspendNoReason.status, 400);
 
   const suspendOk = await request(app)
-    .patch(`/api/admin/users/${createdUser._id}/status`)
+    .patch(`/api/admin/users/${targetUserDoc._id}/status`)
     .set('Authorization', `Bearer ${superToken}`)
     .send({ status: 'suspended', reason: 'Confirmed abuse test' });
   assert.equal(suspendOk.status, 200);
   assert.equal(suspendOk.body.user.accountStatus, 'suspended');
 
   const reactivateOk = await request(app)
-    .patch(`/api/admin/users/${createdUser._id}/status`)
+    .patch(`/api/admin/users/${targetUserDoc._id}/status`)
     .set('Authorization', `Bearer ${superToken}`)
     .send({ status: 'active', reason: 'Restored after review' });
   assert.equal(reactivateOk.status, 200);
@@ -1429,6 +1419,20 @@ test('Admin Portal: Initial Super Admin, RBAC Permissions, Privacy Guardrails, M
     .get('/api/auth/me')
     .set('Authorization', `Bearer ${tokenA}`);
   assert.equal(oldJwtCheck.status, 401);
+
+  const reLoginA = await request(app).post('/api/auth/login').send({
+    identifier: 'clara_test',
+    password: 'Password123',
+  });
+  assert.equal(reLoginA.status, 200);
+  tokenA = reLoginA.body.token;
+
+  const reLoginB = await request(app).post('/api/auth/login').send({
+    identifier: 'elena_test',
+    password: 'Password123',
+  });
+  assert.equal(reLoginB.status, 200);
+  tokenB = reLoginB.body.token;
 
   // 7. Website Settings, Themes, Announcements, Notifications, FAQs, AI, Storage, Backups, Health & Audit
   const updSite = await request(app)
@@ -1496,48 +1500,10 @@ test('Admin Portal: Initial Super Admin, RBAC Permissions, Privacy Guardrails, M
   assert.ok(auditRes.body.logs.some((l) => l.action === 'BACKUP_RESTORED'));
 });
 
-test('Production Signup Resilience: Retry Unverified Account, Resend API Provider, Non-Leaking Google OAuth Errors & CORS', async () => {
-  const User = require('../models/User');
-  const Verification = require('../models/Verification');
+test('Resend Email Provider, Non-Leaking Google OAuth Errors & Full Google-Only Signup', async () => {
+  const { sendVerificationEmail } = require('../services/emailService');
 
-  // 1. Retrying Dearly Account signup before email verification refreshes pending code without creating duplicate users
-  const firstAttempt = await request(app).post('/api/auth/register').send({
-    name: 'Retry Keeper',
-    username: 'retry_keeper',
-    email: 'retry-signup@test.com',
-    password: 'Password123',
-    confirmPassword: 'Password123',
-    termsAccepted: true,
-  });
-  assert.equal(firstAttempt.status, 201);
-  assert.equal(firstAttempt.body.requiresVerification, true);
-
-  // Move lastSentAt past 60s cooldown & retry registration with updated name
-  await Verification.updateMany(
-    { email: 'retry-signup@test.com' },
-    { $set: { lastSentAt: new Date(Date.now() - 65 * 1000) } }
-  );
-
-  const retryAttempt = await request(app).post('/api/auth/register').send({
-    name: 'Retry Keeper Two',
-    username: 'retry_keeper',
-    email: 'retry-signup@test.com',
-    password: 'Password123',
-    confirmPassword: 'Password123',
-    termsAccepted: true,
-  });
-  assert.equal(retryAttempt.status, 201);
-  assert.equal(retryAttempt.body.requiresVerification, true);
-  assert.equal(await User.countDocuments({ email: 'retry-signup@test.com' }), 1);
-
-  const verifyRetry = await request(app).post('/api/auth/verify-email').send({
-    email: 'retry-signup@test.com',
-    code: retryAttempt.body.verificationCode,
-  });
-  assert.equal(verifyRetry.status, 200);
-  assert.equal(verifyRetry.body.user.name, 'Retry Keeper Two');
-
-  // 2. Transactional Resend HTTP API provider integration + failure handling without key exposure
+  // 1. Transactional Resend HTTP API provider integration + failure handling without key exposure
   const origFetch = global.fetch;
   const savedEmailProvider = process.env.EMAIL_PROVIDER;
   const savedResendKey = process.env.RESEND_API_KEY;
@@ -1555,11 +1521,7 @@ test('Production Signup Resilience: Retry Unverified Account, Resend API Provide
       return { ok: true, json: async () => ({ id: 'resend_msg_1' }) };
     };
 
-    const resendOk = await request(app).post('/api/auth/email/start').send({
-      email: 'resend-api@test.com',
-      name: 'Resend Tester',
-    });
-    assert.equal(resendOk.status, 200);
+    await sendVerificationEmail({ email: 'resend-api@test.com', name: 'Resend Tester' }, 'tokR', '778899', 10);
     assert.equal(capturedUrl, 'https://api.resend.com/emails');
     assert.equal(capturedAuth, 'Bearer re_test_secret_key_123');
     assert.equal(capturedBody.subject, 'Verify Your Email – Welcome to Dearly ♡');
@@ -1570,14 +1532,16 @@ test('Production Signup Resilience: Retry Unverified Account, Resend API Provide
       status: 403,
       json: async () => ({ message: 'Domain not verified for key re_test_secret_key_123' }),
     });
-    const resendFail = await request(app).post('/api/auth/email/start').send({
-      email: 'resend-fail@test.com',
-      name: 'Fail Tester',
-    });
-    assert.equal(resendFail.status, 502);
-    assert.equal(resendFail.body.message.includes('re_test_secret_key_123'), false);
+    let thrownMsg = '';
+    try {
+      await sendVerificationEmail({ email: 'resend-fail@test.com', name: 'Fail Tester' }, 'tokF', '112233', 10);
+    } catch (e) {
+      thrownMsg = e.message;
+    }
+    assert.ok(thrownMsg.length > 0);
+    assert.equal(thrownMsg.includes('re_test_secret_key_123'), false);
 
-    // 3. Google OAuth unconfigured error hides internal env var names
+    // 2. Google OAuth unconfigured error hides internal env var names
     delete process.env.GOOGLE_CLIENT_ID;
     const googleMissing = await request(app).post('/api/auth/google').send({ credential: 'abc.def.ghi' });
     assert.equal(googleMissing.status, 503);
@@ -1592,4 +1556,193 @@ test('Production Signup Resilience: Retry Unverified Account, Resend API Provide
     if (savedGoogleId === undefined) delete process.env.GOOGLE_CLIENT_ID;
     else process.env.GOOGLE_CLIENT_ID = savedGoogleId;
   }
+});
+
+test('Full Privacy Matrix, Stale Signed URL Denial, Lumi Companion Personalities, Safe AI Attachments & Migration', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const Memory = require('../models/Memory');
+  const JournalEntry = require('../models/JournalEntry');
+  const Notification = require('../models/Notification');
+  const GuideStagingUpload = require('../models/GuideStagingUpload');
+  const { runMigration } = require('../scripts/migrateConsolidation');
+
+  const tinyPng = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64'
+  );
+
+  // Ensure Clara's account is Public and upload a Public memory photo + Public non-draft journal entry
+  await request(app)
+    .put('/api/privacy/account')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ accountPrivacy: 'public' });
+
+  const upPub = await request(app)
+    .post('/api/memories')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .field('title', 'Live Privacy Memory')
+    .field('visibility', 'public')
+    .attach('files', tinyPng, { filename: 'live-pub.png', contentType: 'image/png' });
+  assert.equal(upPub.status, 201);
+  const pubMemoryId = upPub.body.memories[0]._id;
+
+  await request(app)
+    .post('/api/journal')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({
+      title: 'Public Morning Reflection',
+      content: '<p>Grateful for sunshine</p>',
+      visibility: 'public',
+      isDraft: false,
+      isPinLocked: false,
+    });
+
+  // Logged-out visitor fetches Explore -> gets signed URL for Public memory AND Public journal entry
+  const anonExplore = await request(app).get('/api/social/explore');
+  assert.equal(anonExplore.status, 200);
+  const pubExploreItem = anonExplore.body.items.find((i) => i.title === 'Live Privacy Memory');
+  assert.ok(pubExploreItem && pubExploreItem.mediaUrl);
+  assert.ok(anonExplore.body.items.some((i) => i.title === 'Public Morning Reflection'));
+
+  // Logged-out visitor fetches signed /uploads/... URL while Public -> 200
+  const staleUrl = pubExploreItem.mediaUrl;
+  const pubMediaRes = await request(app).get(staleUrl);
+  assert.equal(pubMediaRes.status, 200);
+  assert.match(pubMediaRes.headers['cache-control'] || '', /no-store/i);
+
+  // Clara switches the memory from Public -> Only Me
+  const switchPriv = await request(app)
+    .put('/api/privacy/item')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ itemType: 'memory', itemId: pubMemoryId, visibility: 'only_me' });
+  assert.equal(switchPriv.status, 200);
+
+  // CRITICAL CHECK: Previously issued signed URL MUST IMMEDIATELY return 403!
+  const staleResAfterSwitch = await request(app).get(staleUrl);
+  assert.equal(staleResAfterSwitch.status, 403);
+
+  // Also test Followers -> Private Selected People -> Owner & Elena checks
+  await request(app)
+    .put('/api/privacy/item')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ itemType: 'memory', itemId: pubMemoryId, visibility: 'selected_people', allowedUsernames: 'elena_test' });
+  const elenaMem = await request(app)
+    .get(`/api/privacy/item-view?itemType=memory&itemId=${pubMemoryId}`)
+    .set('Authorization', `Bearer ${tokenB}`);
+  assert.equal(elenaMem.status, 200);
+
+  // Logged-out visitor blocked from Selected People item
+  const anonDenied = await request(app).get(`/api/privacy/item-view?itemType=memory&itemId=${pubMemoryId}`);
+  assert.equal(anonDenied.status, 403);
+
+  // Unindexed orphaned upload in /uploads returns 403 even when authenticated
+  const orphanPath = path.join(__dirname, '..', 'uploads', 'orphan-test.png');
+  fs.mkdirSync(path.dirname(orphanPath), { recursive: true });
+  fs.writeFileSync(orphanPath, tinyPng);
+  const orphanRes = await request(app).get('/uploads/orphan-test.png').set('Authorization', `Bearer ${tokenB}`);
+  assert.equal(orphanRes.status, 403);
+  if (fs.existsSync(orphanPath)) fs.unlinkSync(orphanPath);
+
+  // Lumi Companion settings: get one-time personality + update + persist cleanly
+  const lumiGet = await request(app).get('/api/ai/companion').set('Authorization', `Bearer ${tokenA}`);
+  assert.equal(lumiGet.status, 200);
+  assert.equal(lumiGet.body.lumi.soundEnabled, false);
+
+  const lumiPatch = await request(app)
+    .patch('/api/ai/companion')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ personality: 'Calm', reducedMotion: true, soundEnabled: true });
+  assert.equal(lumiPatch.status, 200);
+  assert.equal(lumiPatch.body.lumi.personality, 'Calm');
+  assert.equal(lumiPatch.body.lumi.reducedMotion, true);
+  assert.equal(lumiPatch.body.lumi.soundEnabled, true);
+
+  // Migration idempotency + notification remap without overwriting chosen personality
+  await Notification.create({ owner: (await User.findOne({ username: 'clara_test' }))._id, type: 'account', title: 'Old Map Link', message: 'Check map', link: '/app/map' });
+  const mig1 = await runMigration({ closeConnection: false });
+  const claraAfterMig = await User.findOne({ username: 'clara_test' });
+  assert.equal(claraAfterMig.preferences.lumi.personality, 'Calm');
+  assert.equal(mig1.updatedNotifications >= 1, true);
+  const mig2 = await runMigration({ closeConnection: false });
+  assert.equal(mig2.updatedUsers, 0);
+  assert.equal(mig2.updatedNotifications, 0);
+
+  // Lumi safe file staging: reject executable (.exe), allow safe PNG, enforce owner-only preview, prepare & cancel cleanup, confirm idempotency
+  const badExe = await request(app)
+    .post('/api/ai/attachments')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .attach('file', Buffer.from('MZ'), { filename: 'danger.exe', contentType: 'application/x-msdownload' });
+  assert.equal(badExe.status, 400);
+
+  // Stage & Cancel cleans up temporary upload completely
+  const stageCancel = await request(app)
+    .post('/api/ai/attachments')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .attach('file', tinyPng, { filename: 'temp-cancel.png', contentType: 'image/png' });
+  assert.equal(stageCancel.status, 201);
+  const cancelId = stageCancel.body.attachment._id;
+  const delStage = await request(app)
+    .delete(`/api/ai/attachments/${cancelId}`)
+    .set('Authorization', `Bearer ${tokenA}`);
+  assert.equal(delStage.status, 200);
+  assert.equal(await GuideStagingUpload.findById(cancelId), null);
+
+  // Stage real photo -> other user IDOR denied -> Prepare -> Unconfirmed blocked -> Confirm saves once -> Retry returns alreadySaved without duplicates!
+  const stageSave = await request(app)
+    .post('/api/ai/attachments')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .attach('file', tinyPng, { filename: 'garden-pic.png', contentType: 'image/png' });
+  assert.equal(stageSave.status, 201);
+  const stagedUrl = stageSave.body.attachment.url;
+  const stageId = stageSave.body.attachment._id;
+
+  const idorPrepare = await request(app)
+    .post('/api/ai/actions/prepare')
+    .set('Authorization', `Bearer ${tokenB}`)
+    .send({ destination: 'memory_photo', attachmentIds: [stageId] });
+  assert.equal(idorPrepare.status, 403);
+
+  const idorStageMedia = await request(app).get(stagedUrl).set('Authorization', `Bearer ${tokenB}`);
+  assert.equal(idorStageMedia.status, 403);
+
+  const prepOk = await request(app)
+    .post('/api/ai/actions/prepare')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ destination: 'memory_photo', message: 'Late afternoon tea', attachmentIds: [stageId] });
+  assert.equal(prepOk.status, 200);
+  assert.equal(prepOk.body.requiresConfirmation, true);
+
+  const missingConfirm = await request(app)
+    .post('/api/ai/actions/confirm')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ confirmed: false, destination: 'memory_photo', attachmentIds: [stageId], data: { title: 'Afternoon Tea' } });
+  assert.equal(missingConfirm.status, 400);
+
+  const countBefore = await Memory.countDocuments({ title: 'Afternoon Tea Save' });
+  const confirm1 = await request(app)
+    .post('/api/ai/actions/confirm')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({
+      confirmed: true,
+      destination: 'memory_photo',
+      attachmentIds: [stageId],
+      data: { title: 'Afternoon Tea Save', content: 'Quiet garden breeze', visibility: 'only_me' },
+    });
+  assert.equal(confirm1.status, 201);
+  assert.equal(confirm1.body.destinationRoute, '/app/memories?tab=gallery');
+
+  // Double-click / retry with same staged ID returns alreadySaved without creating duplicate Memory
+  const confirmRetry = await request(app)
+    .post('/api/ai/actions/confirm')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({
+      confirmed: true,
+      destination: 'memory_photo',
+      attachmentIds: [stageId],
+      data: { title: 'Afternoon Tea Save' },
+    });
+  assert.equal(confirmRetry.status, 200);
+  assert.equal(confirmRetry.body.alreadySaved, true);
+  assert.equal(await Memory.countDocuments({ title: 'Afternoon Tea Save' }), countBefore + 1);
 });

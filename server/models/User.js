@@ -359,6 +359,17 @@ const userSchema = new mongoose.Schema(
       storageLimitBytes: { type: Number, default: 500 * 1024 * 1024 },
       saveGuideHistory: { type: Boolean, default: true },
       reducedMotionGuide: { type: Boolean, default: false },
+      lumi: {
+        personality: {
+          type: String,
+          enum: ['Sweetheart', 'Playful', 'Calm', 'Curious', 'Elegant'],
+          default: undefined,
+        },
+        randomExpressionsEnabled: { type: Boolean, default: true },
+        idleAnimationsEnabled: { type: Boolean, default: true },
+        reducedMotion: { type: Boolean, default: false },
+        soundEnabled: { type: Boolean, default: false },
+      },
     },
   },
   { timestamps: true }

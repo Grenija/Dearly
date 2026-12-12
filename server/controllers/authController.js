@@ -230,6 +230,11 @@ exports.getEmailHealth = asyncHandler(async (req, res) => {
 });
 
 exports.register = asyncHandler(async (req, res) => {
+  throw new AppError(
+    'New user registration uses Google Sign-In only. Existing members can sign in on the Login page and connect Google in Account Settings.',
+    403
+  );
+  // Legacy flow disabled for new accounts; existing accounts continue using /api/auth/login & /api/auth/link-google.
   const sysSettings = await getSettingsMap();
   if (sysSettings.registrationEnabled === false) {
     throw new AppError('New account registrations are temporarily paused. Please check back later.', 403);
@@ -391,6 +396,10 @@ exports.register = asyncHandler(async (req, res) => {
  * Option 2: Email-first sign up step 1 — checks deliverability, creates pending user, sends code/link.
  */
 exports.startEmailSignup = asyncHandler(async (req, res) => {
+  throw new AppError(
+    'New user registration uses Google Sign-In only. Existing members can sign in on the Login page and connect Google in Account Settings.',
+    403
+  );
   const sysSettings = await getSettingsMap();
   if (sysSettings.registrationEnabled === false) {
     throw new AppError('New account registrations are temporarily paused. Please check back later.', 403);
@@ -488,6 +497,10 @@ exports.startEmailSignup = asyncHandler(async (req, res) => {
  * Option 2: Email-first sign up step 2 — verify code/token, set password, activate account.
  */
 exports.completeEmailSignup = asyncHandler(async (req, res) => {
+  throw new AppError(
+    'New user registration uses Google Sign-In only. Existing members can sign in on the Login page.',
+    403
+  );
   const { email, code, token: verifyToken, password, confirmPassword, name } = req.body;
 
   if (confirmPassword !== undefined && password !== confirmPassword) {
@@ -674,11 +687,13 @@ exports.googleAuth = asyncHandler(async (req, res) => {
     }
   }
 
-  // 3. Create new user linked to Google (empty bio by default)
+  // 3. Create new user linked to Google (empty bio by default + one-time Lumi personality)
   let isNewUser = false;
   if (!user) {
     isNewUser = true;
     const generatedUsername = await generateUniqueUsername(payload.name || googleEmail.split('@')[0]);
+    const lumiPersonalities = ['Sweetheart', 'Playful', 'Calm', 'Curious', 'Elegant'];
+    const initialPersonality = lumiPersonalities[crypto.randomInt(0, lumiPersonalities.length)];
     user = await User.create({
       name: payload.name || 'Dearly Member',
       username: generatedUsername,
@@ -687,6 +702,15 @@ exports.googleAuth = asyncHandler(async (req, res) => {
       avatarUrl: payload.picture || '',
       isEmailVerified: true,
       termsAcceptedAt: new Date(),
+      preferences: {
+        lumi: {
+          personality: initialPersonality,
+          randomExpressionsEnabled: true,
+          idleAnimationsEnabled: true,
+          reducedMotion: false,
+          soundEnabled: false,
+        },
+      },
       authProviders: {
         google: { id: googleId, email: googleEmail, linkedAt: new Date() },
         local: { enabled: false },
@@ -1292,9 +1316,13 @@ exports.updateProfile = asyncHandler(async (req, res) => {
         parsedPrefs = {};
       }
     }
+    const currentPrefs = user.preferences.toObject ? user.preferences.toObject() : { ...user.preferences };
     user.preferences = {
-      ...user.preferences.toObject(),
+      ...currentPrefs,
       ...parsedPrefs,
+      lumi: parsedPrefs.lumi
+        ? { ...(currentPrefs.lumi || {}), ...parsedPrefs.lumi }
+        : currentPrefs.lumi,
     };
   }
 

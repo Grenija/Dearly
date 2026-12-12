@@ -131,6 +131,7 @@ exports.updateItemPrivacy = asyncHandler(async (req, res) => {
 });
 
 exports.getAuthorizedItem = asyncHandler(async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
   const { itemType, itemId } = req.query;
   const Model = ITEM_MODEL_MAP[itemType];
   if (!Model) throw new AppError('Unsupported item type.', 400);

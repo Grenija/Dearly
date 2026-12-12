@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
-import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck, User } from 'lucide-react';
+import { ArrowRight, ChevronDown, Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
@@ -15,7 +15,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [authMethod, setAuthMethod] = useState('dearly'); // 'email' | 'dearly'
+  const [showLegacyForm, setShowLegacyForm] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [temp2FAToken, setTemp2FAToken] = useState('');
@@ -26,7 +26,6 @@ export default function LoginPage() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors },
   } = useForm({
     defaultValues: { rememberMe: true },
@@ -35,12 +34,11 @@ export default function LoginPage() {
   const onSubmit = async (values) => {
     setSubmitting(true);
     try {
-      const payload =
-        authMethod === 'email'
-          ? { email: values.identifier, password: values.password, rememberMe: values.rememberMe }
-          : { identifier: values.identifier, password: values.password, rememberMe: values.rememberMe };
-
-      const result = await login(payload);
+      const result = await login({
+        identifier: values.identifier,
+        password: values.password,
+        rememberMe: values.rememberMe,
+      });
       if (result.requiresTwoFactor) {
         setTemp2FAToken(result.tempToken);
         showToast('Please enter your 6-digit 2FA code.', 'info');
@@ -69,7 +67,7 @@ export default function LoginPage() {
       const from = location.state?.from?.pathname || '/app';
       navigate(from, { replace: true });
     } catch (err) {
-      showToast(err.response?.data?.message || 'This email address could not be verified.', 'error');
+      showToast(err.response?.data?.message || 'Incorrect verification code. Please try again.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -79,9 +77,9 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const { data } = await api.post('/auth/resend-verification', { email: unverifiedEmail });
-      showToast(data.message || 'Verification email sent. Please check your inbox or spam folder.');
+      showToast(data.message || 'Verification email sent! Please check your inbox.');
     } catch (err) {
-      showToast(err.response?.data?.message || 'Unable to resend verification email.', 'error');
+      showToast(err.response?.data?.message || 'Unable to send the verification email right now.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -148,8 +146,7 @@ export default function LoginPage() {
               <Mail className="w-6 h-6 text-dusty mx-auto" />
               <p className="text-sm font-medium text-cocoa">Email Verification Required</p>
               <p className="text-xs text-muted">
-                Enter the 6-digit code sent to <strong>{unverifiedEmail}</strong>. Please check your inbox or spam
-                folder.
+                Enter the 6-digit code sent to <strong>{unverifiedEmail}</strong>.
               </p>
             </div>
             <input
@@ -183,112 +180,102 @@ export default function LoginPage() {
           </form>
         ) : (
           <>
-            {/* Option 1: Continue with Google */}
-            <GoogleAuthButton
-              label="Continue with Google"
-              onTwoFactorRequired={(t) => setTemp2FAToken(t)}
-            />
+            {/* Primary Google Sign-In / Registration */}
+            <div className="space-y-2">
+              <GoogleAuthButton
+                label="Continue with Google"
+                onTwoFactorRequired={(t) => setTemp2FAToken(t)}
+              />
+              <p className="text-[11px] text-center text-muted">
+                New to Dearly? Continuing with Google creates your account automatically.
+              </p>
+            </div>
 
             <div className="relative my-5 flex items-center">
               <div className="flex-grow border-t border-roseSoft/45" />
-              <span className="px-3 text-xs uppercase tracking-widest text-muted">or</span>
+              <span className="px-3 text-[11px] uppercase tracking-widest text-muted">or</span>
               <div className="flex-grow border-t border-roseSoft/45" />
             </div>
 
-            {/* Method Toggle: Option 2 (Email) vs Option 3 (Dearly Account) */}
-            <div className="grid grid-cols-2 gap-2 p-1 rounded-full bg-cream border border-roseSoft/45 mb-5">
+            {/* Clearly Separated Legacy Account Sign-In */}
+            <div className="rounded-2xl border border-roseSoft/45 bg-cream/70 p-3.5 space-y-3">
               <button
                 type="button"
-                onClick={() => setAuthMethod('email')}
-                className={`py-2 rounded-full text-xs font-medium transition ${
-                  authMethod === 'email' ? 'bg-blush text-cocoa shadow-sm' : 'text-muted hover:text-cocoa'
-                }`}
+                onClick={() => setShowLegacyForm((v) => !v)}
+                className="w-full flex items-center justify-between text-xs font-medium text-cocoa"
               >
-                Continue with Email
+                <span>Existing Email / Username Account Sign-In</span>
+                <ChevronDown className={`w-4 h-4 text-dusty transition-transform ${showLegacyForm ? 'rotate-180' : ''}`} />
               </button>
-              <button
-                type="button"
-                onClick={() => setAuthMethod('dearly')}
-                className={`py-2 rounded-full text-xs font-medium transition ${
-                  authMethod === 'dearly' ? 'bg-blush text-cocoa shadow-sm' : 'text-muted hover:text-cocoa'
-                }`}
-              >
-                Dearly Account
-              </button>
+
+              {showLegacyForm && (
+                <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5 pt-2 border-t border-roseSoft/30">
+                  <p className="text-[11px] text-muted leading-relaxed">
+                    For members who registered earlier using an email or username &amp; password. You can link your Google Account anytime in Settings after signing in.
+                  </p>
+                  <div>
+                    <label className="block text-xs font-medium text-cocoa mb-1">Username or Email</label>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        {...register('identifier', { required: 'Username or email is required' })}
+                        placeholder="your_username or you@example.com"
+                        className="dearly-input pl-10"
+                      />
+                    </div>
+                    {errors.identifier && <p className="text-xs text-rose-500 mt-1">{errors.identifier.message}</p>}
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-medium text-cocoa">Password</label>
+                      <Link to="/forgot-password" className="text-xs text-dusty hover:underline">
+                        Forgot password?
+                      </Link>
+                    </div>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        {...register('password', { required: 'Password is required' })}
+                        placeholder="••••••••"
+                        className="dearly-input pl-10 pr-10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((s) => !s)}
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted hover:text-cocoa"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                    {errors.password && <p className="text-xs text-rose-500 mt-1">{errors.password.message}</p>}
+                  </div>
+
+                  <label className="flex items-center gap-2 text-xs text-muted cursor-pointer">
+                    <input type="checkbox" {...register('rememberMe')} className="rounded text-dusty" />
+                    <span>Keep me signed in on this browser</span>
+                  </label>
+
+                  <button type="submit" disabled={submitting} className="dearly-btn-primary w-full py-2.5 text-xs">
+                    {submitting ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <>
+                        Sign In to Existing Account <ArrowRight className="w-4 h-4" />
+                      </>
+                    )}
+                  </button>
+                </form>
+              )}
             </div>
 
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-cocoa mb-1.5">
-                  {authMethod === 'email' ? 'Email Address' : 'Username or Email'}
-                </label>
-                <div className="relative">
-                  {authMethod === 'email' ? (
-                    <Mail className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  ) : (
-                    <User className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  )}
-                  <input
-                    type={authMethod === 'email' ? 'email' : 'text'}
-                    {...register('identifier', {
-                      required: authMethod === 'email' ? 'Email is required' : 'Username or email is required',
-                    })}
-                    placeholder={authMethod === 'email' ? 'you@example.com' : 'your_username or you@example.com'}
-                    className="dearly-input pl-10"
-                  />
-                </div>
-                {errors.identifier && <p className="text-xs text-rose-500 mt-1">{errors.identifier.message}</p>}
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-medium text-cocoa">Password</label>
-                  <Link to="/forgot-password" className="text-xs text-dusty hover:underline">
-                    Forgot password?
-                  </Link>
-                </div>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    {...register('password', { required: 'Password is required' })}
-                    placeholder="••••••••"
-                    className="dearly-input pl-10 pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((s) => !s)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted hover:text-cocoa"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-                {errors.password && <p className="text-xs text-rose-500 mt-1">{errors.password.message}</p>}
-              </div>
-
-              <label className="inline-flex items-center gap-2 text-xs text-cocoa cursor-pointer">
-                <input type="checkbox" {...register('rememberMe')} className="rounded text-dusty" />
-                Remember me on this device
-              </label>
-
-              <button type="submit" disabled={submitting} className="dearly-btn-primary w-full py-3">
-                {submitting ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <>
-                    {authMethod === 'email' ? 'Sign In with Email' : 'Sign In with Dearly Account'}{' '}
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-            </form>
-
-            <div className="mt-5 pt-5 border-t border-roseSoft/30 text-center space-y-3">
-              <p className="text-sm text-muted">
-                New to Dearly?{' '}
+            <div className="mt-5 pt-4 border-t border-roseSoft/30 text-center space-y-2.5">
+              <p className="text-xs text-muted">
+                Creating a new sanctuary?{' '}
                 <Link to="/register" className="text-dusty font-medium hover:underline">
-                  Create your sanctuary
+                  Sign up with Google
                 </Link>
               </p>
               <p className="text-[11px] text-muted">

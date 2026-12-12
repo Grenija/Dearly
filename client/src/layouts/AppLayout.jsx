@@ -2,41 +2,24 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
-  BookMarked,
-  BookOpen,
-  Cake,
-  CalendarDays,
   Check,
-  CheckSquare,
   ChevronDown,
-  Clock,
   Compass,
-  Disc3,
-  Film,
-  Gift,
-  Globe,
   HardDrive,
   Heart,
+  HelpCircle,
   Home,
-  Image as ImageIcon,
-  Inbox,
-  Layers,
-  LayoutGrid,
-  Lock,
+  Images,
   LogOut,
   Mail,
-  MapPin,
   Menu,
-  Mic,
   Palette,
-  PenLine,
   Search,
   Settings,
   Shield,
   Sparkles,
   Trash2,
   User as UserIcon,
-  Users,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -46,60 +29,37 @@ import { useToast } from '../context/ToastContext';
 import api, { resolveMediaUrl } from '../services/api';
 import { DearlyLogo } from '../components/UI';
 
-const NAV_DROPDOWNS = [
-  {
-    id: 'memories',
-    label: 'My Memories',
-    items: [
-      { to: '/app/diary', label: 'My Journal', icon: PenLine },
-      { to: '/app/gallery', label: 'Memory Gallery', icon: ImageIcon },
-      { to: '/app/memory-jar', label: 'Memory Jar', icon: Heart },
-      { to: '/app/timelines', label: 'Memory Timeline', icon: Clock },
-      { to: '/app/on-this-day', label: 'On This Day', icon: Compass },
-      { to: '/app/time-capsule', label: 'Time Capsule', icon: Lock },
-      { to: '/app/voice-notes', label: 'Voice Notes', icon: Mic },
-      { to: '/app/calendar', label: 'Calendar', icon: CalendarDays },
-      { to: '/app/map', label: 'Memory Map', icon: MapPin },
-      { to: '/app/time-machine', label: 'Time Machine', icon: Clock },
-    ],
-  },
-  {
-    id: 'life',
-    label: 'My Life',
-    items: [
-      { to: '/app/books', label: 'Reading Tracker', icon: BookOpen },
-      { to: '/app/media', label: 'Movies & Series', icon: Film },
-      { to: '/app/chapters', label: 'Life Chapters', icon: Layers },
-      { to: '/app/milestones', label: 'Milestones', icon: Sparkles },
-      { to: '/app/favorites', label: 'Little Things I Love', icon: Heart },
-      { to: '/app/soundtrack', label: 'Soundtrack of My Life', icon: Disc3 },
-      { to: '/app/vision-board', label: 'Vision Board', icon: LayoutGrid },
-      { to: '/app/bucket-list', label: 'Bucket List', icon: CheckSquare },
-      { to: '/app/yearbooks', label: 'Digital Yearbook', icon: BookMarked },
-      { to: '/app/wrapped', label: 'Dearly Wrapped', icon: Sparkles },
-      { to: '/app/recaps', label: 'Recaps', icon: Heart },
-      { to: '/app/habits', label: 'Self-Care Habits', icon: Heart },
-      { to: '/app/birthday', label: 'Birthday Countdown', icon: Cake },
-    ],
-  },
-  {
-    id: 'discover',
-    label: 'Discover',
-    items: [
-      { to: '/app/discover', label: 'Discover People', icon: Users },
-      { to: '/app/followers', label: 'Followers & Circle', icon: Heart },
-      { to: '/app/discover?tab=public', label: 'Explore Public Memories', icon: Globe },
-    ],
-  },
+const MEMORIES_PATHS = [
+  '/app/memories',
+  '/app/diary',
+  '/app/gallery',
+  '/app/voice-notes',
+  '/app/memory-jar',
+  '/app/on-this-day',
+  '/app/timelines',
+  '/app/calendar',
+  '/app/time-machine',
 ];
 
-const INBOX_SHORTCUTS = [
-  { to: '/app/inbox?tab=letters', label: 'Received Letters', icon: Mail },
-  { to: '/app/letters', label: 'Write / Sent Letters', icon: PenLine },
-  { to: '/app/inbox?tab=birthday', label: 'Birthday Letters', icon: Cake },
-  { to: '/app/inbox?tab=voiceNotes', label: 'Voice Notes', icon: Mic },
-  { to: '/app/capsules', label: 'Memory Capsules', icon: Gift },
+const LIFE_PATHS = [
+  '/app/life',
+  '/app/books',
+  '/app/media',
+  '/app/chapters',
+  '/app/milestones',
+  '/app/bucket-list',
+  '/app/vision-board',
+  '/app/yearbooks',
+  '/app/wrapped',
+  '/app/recaps',
+  '/app/habits',
 ];
+
+const COLLECTIONS_PATHS = ['/app/collections', '/app/favorites', '/app/soundtrack'];
+
+const LETTERS_PATHS = ['/app/letters', '/app/inbox', '/app/time-capsule', '/app/capsules', '/app/birthday'];
+
+const DISCOVER_PATHS = ['/app/discover', '/app/followers', '/app/following'];
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
@@ -108,8 +68,6 @@ export default function AppLayout() {
   const location = useLocation();
 
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [mobileAccordion, setMobileAccordion] = useState('memories');
-  const [openDropdown, setOpenDropdown] = useState(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -135,26 +93,21 @@ export default function AppLayout() {
     loadNotifications();
   }, []);
 
-  // Close menus on route change
   useEffect(() => {
-    setOpenDropdown(null);
     setNotifOpen(false);
     setProfileMenuOpen(false);
     setMobileOpen(false);
   }, [location.pathname, location.search]);
 
-  // Close dropdowns on outside click or Escape
   useEffect(() => {
     const handleOutside = (e) => {
       if (navRef.current && !navRef.current.contains(e.target)) {
-        setOpenDropdown(null);
         setNotifOpen(false);
         setProfileMenuOpen(false);
       }
     };
     const handleEsc = (e) => {
       if (e.key === 'Escape') {
-        setOpenDropdown(null);
         setNotifOpen(false);
         setProfileMenuOpen(false);
         setSearchOpen(false);
@@ -173,7 +126,7 @@ export default function AppLayout() {
     const onOnline = () => {
       setIsOnline(true);
       if (user?._id && localStorage.getItem(`dearly_offline_draft_${user._id}`)) {
-        showToast('Back online! You have an unsaved diary draft ready to sync in Digital Diary.', 'info');
+        showToast('Back online! You have an unsaved diary draft ready to sync in My Memories.', 'info');
       }
     };
     const onOffline = () => {
@@ -213,177 +166,97 @@ export default function AppLayout() {
     navigate('/');
   };
 
-  const isDropdownActive = (group) =>
-    group.items.some((item) => location.pathname === item.to.split('?')[0]);
-
-  const toggleMenu = (key) => {
-    setNotifOpen(false);
-    setProfileMenuOpen(false);
-    setOpenDropdown((prev) => (prev === key ? null : key));
-  };
+  const mainNavItems = [
+    {
+      to: '/app',
+      label: 'Home',
+      icon: Home,
+      isActive: location.pathname === '/app',
+    },
+    {
+      to: '/app/memories',
+      label: 'My Memories',
+      icon: Images,
+      isActive: MEMORIES_PATHS.some((p) => location.pathname.startsWith(p)),
+    },
+    {
+      to: '/app/life',
+      label: 'My Life',
+      icon: Sparkles,
+      isActive: LIFE_PATHS.some((p) => location.pathname.startsWith(p)),
+    },
+    {
+      to: '/app/collections',
+      label: 'My Collections',
+      icon: Heart,
+      isActive: COLLECTIONS_PATHS.some((p) => location.pathname.startsWith(p)),
+    },
+    {
+      to: '/app/letters',
+      label: 'Letters',
+      icon: Mail,
+      isActive: LETTERS_PATHS.some((p) => location.pathname.startsWith(p)),
+    },
+    {
+      to: '/app/discover',
+      label: 'Discover',
+      icon: Compass,
+      isActive: DISCOVER_PATHS.some((p) => location.pathname.startsWith(p)),
+    },
+    {
+      to: myProfilePath,
+      label: 'My Profile',
+      icon: UserIcon,
+      isActive: location.pathname === myProfilePath || location.pathname === '/app/my-profile',
+    },
+  ];
 
   return (
-    <div className="min-h-screen dearly-backdrop flex flex-col">
-      {/* Sleek Horizontal Top Navigation */}
+    <div className="min-h-screen dearly-backdrop flex flex-col overflow-x-hidden">
+      {/* Top Header */}
       <header
         ref={navRef}
-        className="sticky top-0 z-40 border-b border-roseSoft/35 bg-cream/85 backdrop-blur-md print:hidden"
+        className="sticky top-0 z-40 border-b border-roseSoft/35 bg-cream/90 backdrop-blur-md print:hidden"
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          {/* Left: Mobile Trigger + Dearly Logo */}
-          <div className="flex items-center gap-2.5 shrink-0">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
+          {/* Left: Mobile Drawer Trigger + Brand */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden p-2 rounded-full border border-roseSoft/45 text-cocoa hover:bg-blush/35"
+              className="lg:hidden min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full border border-roseSoft/45 text-cocoa hover:bg-blush/35"
               aria-label="Open navigation menu"
             >
               <Menu className="w-5 h-5" />
             </button>
             <Link to="/app" className="shrink-0">
-              <DearlyLogo />
+              <DearlyLogo size="sm" />
             </Link>
           </div>
 
-          {/* Center: Desktop Primary Navigation (5 Clean Items) */}
+          {/* Center: Clean 7-Destination Navigation */}
           <nav className="hidden lg:flex items-center gap-1" aria-label="Primary navigation">
-            <NavLink
-              to="/app"
-              end
-              className={({ isActive }) =>
-                `px-3.5 py-2 rounded-full text-sm transition inline-flex items-center gap-1.5 ${
-                  isActive
-                    ? 'bg-blush/70 text-cocoa font-medium shadow-sm'
-                    : 'text-cocoa/80 hover:text-cocoa hover:bg-blush/35'
-                }`
-              }
-            >
-              <Home className="w-3.5 h-3.5 text-dusty" />
-              Home
-            </NavLink>
-
-            {NAV_DROPDOWNS.map((group) => {
-              const isOpen = openDropdown === group.id;
-              const active = isDropdownActive(group);
+            {mainNavItems.map((item) => {
+              const Icon = item.icon;
               return (
-                <div key={group.id} className="relative">
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => toggleMenu(group.id)}
-                    className={`px-3.5 py-2 rounded-full text-sm transition inline-flex items-center gap-1 ${
-                      active || isOpen
-                        ? 'bg-blush/70 text-cocoa font-medium shadow-sm'
-                        : 'text-cocoa/80 hover:text-cocoa hover:bg-blush/35'
-                    }`}
-                  >
-                    <span>{group.label}</span>
-                    <ChevronDown className={`w-3.5 h-3.5 text-dusty transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-                  </button>
-
-                  <AnimatePresence>
-                    {isOpen && (
-                      <motion.div
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 6 }}
-                        transition={{ duration: 0.15 }}
-                        className={`absolute left-0 mt-2 dearly-card p-2 z-50 shadow-soft ${
-                          group.items.length > 6 ? 'w-[360px] grid grid-cols-2 gap-1' : 'w-60 space-y-0.5'
-                        }`}
-                      >
-                        {group.items.map((item) => {
-                          const Icon = item.icon;
-                          const itemActive =
-                            location.pathname + location.search === item.to ||
-                            (!item.to.includes('?') && location.pathname === item.to);
-                          return (
-                            <Link
-                              key={item.to}
-                              to={item.to}
-                              onClick={() => setOpenDropdown(null)}
-                              className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition ${
-                                itemActive
-                                  ? 'bg-blush/70 text-cocoa font-medium'
-                                  : 'text-cocoa/85 hover:bg-blush/35 hover:text-cocoa'
-                              }`}
-                            >
-                              <Icon className="w-3.5 h-3.5 text-dusty shrink-0" />
-                              <span className="truncate">{item.label}</span>
-                            </Link>
-                          );
-                        })}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              );
-            })}
-
-            {/* Inbox link + optional quick dropdown */}
-            <div className="relative">
-              <div className="inline-flex items-center">
                 <NavLink
-                  to="/app/inbox"
-                  className={({ isActive }) =>
-                    `pl-3.5 pr-2 py-2 rounded-l-full text-sm transition inline-flex items-center gap-1.5 ${
-                      isActive || location.pathname.startsWith('/app/capsules') || location.pathname.startsWith('/app/letters')
-                        ? 'bg-blush/70 text-cocoa font-medium'
-                        : 'text-cocoa/80 hover:text-cocoa hover:bg-blush/35'
-                    }`
-                  }
-                >
-                  <Inbox className="w-3.5 h-3.5 text-dusty" />
-                  Inbox
-                </NavLink>
-                <button
-                  type="button"
-                  aria-label="Inbox categories"
-                  aria-expanded={openDropdown === 'inbox'}
-                  onClick={() => toggleMenu('inbox')}
-                  className={`pr-3 pl-1 py-2 rounded-r-full text-sm transition ${
-                    openDropdown === 'inbox' ? 'bg-blush/70 text-cocoa' : 'text-cocoa/80 hover:bg-blush/35'
+                  key={item.to}
+                  to={item.to}
+                  className={`px-3 py-2 rounded-full text-xs xl:text-sm transition inline-flex items-center gap-1.5 whitespace-nowrap ${
+                    item.isActive
+                      ? 'bg-blush/75 text-cocoa font-medium shadow-sm'
+                      : 'text-cocoa/80 hover:text-cocoa hover:bg-blush/35'
                   }`}
                 >
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 text-dusty transition-transform ${
-                      openDropdown === 'inbox' ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-              </div>
-
-              <AnimatePresence>
-                {openDropdown === 'inbox' && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 6 }}
-                    transition={{ duration: 0.15 }}
-                    className="absolute left-0 mt-2 w-56 dearly-card p-2 space-y-0.5 z-50 shadow-soft"
-                  >
-                    {INBOX_SHORTCUTS.map((item) => {
-                      const Icon = item.icon;
-                      return (
-                        <Link
-                          key={item.to}
-                          to={item.to}
-                          onClick={() => setOpenDropdown(null)}
-                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-cocoa/85 hover:bg-blush/35 hover:text-cocoa transition"
-                        >
-                          <Icon className="w-3.5 h-3.5 text-dusty shrink-0" />
-                          <span>{item.label}</span>
-                        </Link>
-                      );
-                    })}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+                  <Icon className="w-3.5 h-3.5 text-dusty shrink-0" />
+                  <span>{item.label}</span>
+                </NavLink>
+              );
+            })}
           </nav>
 
-          {/* Right: Search, Notifications & Top-Right Profile Control */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Right: Utility Controls */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {!isOnline && (
               <span className="px-2.5 py-1 rounded-full bg-blush text-[11px] text-cocoa inline-flex items-center gap-1">
                 <WifiOff className="w-3 h-3" /> Offline
@@ -393,24 +266,32 @@ export default function AppLayout() {
             <button
               type="button"
               onClick={() => setSearchOpen((s) => !s)}
-              className="p-2 rounded-full border border-roseSoft/45 bg-cream/85 text-cocoa hover:bg-blush/40 transition"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full border border-roseSoft/45 bg-cream/85 text-cocoa hover:bg-blush/40 transition"
               aria-label="Search memories"
               title="Search Dearly"
             >
               <Search className="w-4 h-4 text-dusty" />
             </button>
 
-            {/* Notifications Bell */}
+            <Link
+              to="/app/help"
+              className="hidden sm:flex min-h-[38px] min-w-[38px] items-center justify-center rounded-full border border-roseSoft/45 bg-cream/85 text-cocoa hover:bg-blush/40 transition"
+              aria-label="Help Centre"
+              title="Help & Guides"
+            >
+              <HelpCircle className="w-4 h-4 text-dusty" />
+            </Link>
+
+            {/* Notifications */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => {
-                  setOpenDropdown(null);
                   setProfileMenuOpen(false);
                   setNotifOpen((prev) => !prev);
                   loadNotifications();
                 }}
-                className="relative p-2 rounded-full border border-roseSoft/45 bg-cream/85 text-cocoa hover:bg-blush/40 transition"
+                className="relative min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full border border-roseSoft/45 bg-cream/85 text-cocoa hover:bg-blush/40 transition"
                 aria-label="Notifications"
               >
                 <Bell className="w-4 h-4 text-dusty" />
@@ -427,7 +308,7 @@ export default function AppLayout() {
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: 6 }}
-                    className="absolute right-0 mt-2 w-80 dearly-card p-4 z-50 max-h-96 overflow-y-auto space-y-2.5 shadow-soft"
+                    className="absolute right-0 mt-2 w-80 max-w-[90vw] dearly-card p-4 z-50 max-h-96 overflow-y-auto space-y-2.5 shadow-soft"
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-serif text-base text-cocoa">Notifications</span>
@@ -494,12 +375,17 @@ export default function AppLayout() {
               </AnimatePresence>
             </div>
 
-            {/* Top-Right Profile Button -> opens My Profile directly + Chevron opens Account Menu */}
-            <div className="relative flex items-center rounded-full border border-roseSoft/45 bg-cream/90 hover:border-dusty/60 transition">
-              <Link
-                to={myProfilePath}
-                title="View My Profile"
-                className="flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-l-full hover:bg-blush/30 transition"
+            {/* Utility Settings / Account Menu */}
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Settings and account menu"
+                aria-expanded={profileMenuOpen}
+                onClick={() => {
+                  setNotifOpen(false);
+                  setProfileMenuOpen((p) => !p);
+                }}
+                className="flex items-center gap-1.5 rounded-full border border-roseSoft/45 bg-cream/90 pl-1.5 pr-2.5 py-1 hover:border-dusty/60 transition min-h-[38px]"
               >
                 {user?.avatarUrl ? (
                   <img
@@ -512,22 +398,9 @@ export default function AppLayout() {
                     {user?.name?.charAt(0)?.toUpperCase() || 'D'}
                   </span>
                 )}
-                <span className="text-sm font-medium text-cocoa hidden sm:inline">
-                  {user?.name?.split(' ')[0]}
-                </span>
-              </Link>
-              <button
-                type="button"
-                aria-label="Account menu"
-                aria-expanded={profileMenuOpen}
-                onClick={() => {
-                  setOpenDropdown(null);
-                  setNotifOpen(false);
-                  setProfileMenuOpen((p) => !p);
-                }}
-                className="pl-1 pr-2.5 py-2 rounded-r-full text-muted hover:text-cocoa hover:bg-blush/30 transition"
-              >
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${profileMenuOpen ? 'rotate-180' : ''}`} />
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-muted transition-transform ${profileMenuOpen ? 'rotate-180' : ''}`}
+                />
               </button>
 
               <AnimatePresence>
@@ -555,7 +428,7 @@ export default function AppLayout() {
                       onClick={() => setProfileMenuOpen(false)}
                       className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-cocoa/85 hover:bg-blush/35"
                     >
-                      <Settings className="w-3.5 h-3.5 text-dusty" /> Account Settings
+                      <Settings className="w-3.5 h-3.5 text-dusty" /> Account &amp; Companion Settings
                     </Link>
                     <Link
                       to="/app/themes"
@@ -579,11 +452,18 @@ export default function AppLayout() {
                       <Bell className="w-3.5 h-3.5 text-dusty" /> Notifications
                     </Link>
                     <Link
+                      to="/app/help"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-cocoa/85 hover:bg-blush/35"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5 text-dusty" /> Help Centre
+                    </Link>
+                    <Link
                       to="/app/storage"
                       onClick={() => setProfileMenuOpen(false)}
                       className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-cocoa/85 hover:bg-blush/35"
                     >
-                      <HardDrive className="w-3.5 h-3.5 text-dusty" /> Storage & Trash
+                      <HardDrive className="w-3.5 h-3.5 text-dusty" /> Storage &amp; Trash
                     </Link>
                     <button
                       type="button"
@@ -599,7 +479,7 @@ export default function AppLayout() {
           </div>
         </div>
 
-        {/* Expandable Compact Search Bar */}
+        {/* Expandable Search Bar */}
         <AnimatePresence>
           {searchOpen && (
             <motion.form
@@ -615,7 +495,7 @@ export default function AppLayout() {
                   autoFocus
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search diary entries, photos, books, movies, milestones..."
+                  placeholder="Search memories, journals, books, movies, milestones, letters..."
                   className="dearly-input py-1.5 text-xs"
                 />
                 <button type="submit" className="dearly-btn-primary py-1.5 px-4 text-xs shrink-0">
@@ -627,7 +507,7 @@ export default function AppLayout() {
         </AnimatePresence>
       </header>
 
-      {/* Mobile Collapsible Navigation Drawer */}
+      {/* Mobile Navigation Drawer */}
       <AnimatePresence>
         {mobileOpen && (
           <div className="fixed inset-0 z-50 lg:hidden flex">
@@ -643,71 +523,31 @@ export default function AppLayout() {
               animate={{ x: 0 }}
               exit={{ x: -290 }}
               transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-              className="relative z-10 w-72 bg-cream h-full shadow-soft border-r border-roseSoft/40 p-4 overflow-y-auto space-y-4"
+              className="relative z-10 w-72 max-w-[82vw] bg-cream h-full shadow-soft border-r border-roseSoft/40 p-4 overflow-y-auto space-y-4"
             >
               <div className="flex items-center justify-between">
                 <DearlyLogo />
                 <button
                   type="button"
                   onClick={() => setMobileOpen(false)}
-                  className="p-1.5 rounded-full text-muted hover:bg-blush/40"
+                  className="p-2 rounded-full text-muted hover:bg-blush/40"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <NavLink
-                to="/app"
-                end
-                className="flex items-center gap-2.5 px-3 py-2 rounded-2xl text-sm font-medium bg-blush/50 text-cocoa"
-              >
-                <Home className="w-4 h-4 text-dusty" /> Home
-              </NavLink>
-
-              {NAV_DROPDOWNS.map((group) => {
-                const expanded = mobileAccordion === group.id;
-                return (
-                  <div key={group.id} className="rounded-2xl border border-roseSoft/35 p-2">
-                    <button
-                      type="button"
-                      onClick={() => setMobileAccordion(expanded ? '' : group.id)}
-                      className="w-full flex items-center justify-between px-2 py-1.5 text-xs font-semibold text-cocoa"
-                    >
-                      <span>{group.label}</span>
-                      <ChevronDown className={`w-3.5 h-3.5 transition ${expanded ? 'rotate-180' : ''}`} />
-                    </button>
-                    {expanded && (
-                      <div className="mt-1 space-y-0.5">
-                        {group.items.map((item) => {
-                          const Icon = item.icon;
-                          return (
-                            <Link
-                              key={item.to}
-                              to={item.to}
-                              className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs text-cocoa/85 hover:bg-blush/35"
-                            >
-                              <Icon className="w-3.5 h-3.5 text-dusty" />
-                              {item.label}
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-
-              <div className="rounded-2xl border border-roseSoft/35 p-2 space-y-0.5">
-                <p className="px-2 py-1 text-xs font-semibold text-cocoa">Inbox</p>
-                {INBOX_SHORTCUTS.map((item) => {
+              <div className="space-y-1">
+                {mainNavItems.map((item) => {
                   const Icon = item.icon;
                   return (
                     <Link
                       key={item.to}
                       to={item.to}
-                      className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs text-cocoa/85 hover:bg-blush/35"
+                      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-sm transition ${
+                        item.isActive ? 'bg-blush/70 text-cocoa font-medium' : 'text-cocoa/85 hover:bg-blush/35'
+                      }`}
                     >
-                      <Icon className="w-3.5 h-3.5 text-dusty" />
+                      <Icon className="w-4 h-4 text-dusty" />
                       {item.label}
                     </Link>
                   );
@@ -715,23 +555,26 @@ export default function AppLayout() {
               </div>
 
               <div className="rounded-2xl border border-roseSoft/35 p-2 space-y-0.5">
-                <p className="px-2 py-1 text-xs font-semibold text-cocoa">Account</p>
-                <Link to={myProfilePath} className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs text-cocoa/85 hover:bg-blush/35">
-                  <UserIcon className="w-3.5 h-3.5 text-dusty" /> My Profile
+                <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted">Utilities</p>
+                <Link to="/app/settings" className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-cocoa/85 hover:bg-blush/35">
+                  <Settings className="w-3.5 h-3.5 text-dusty" /> Settings
                 </Link>
-                <Link to="/app/settings" className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs text-cocoa/85 hover:bg-blush/35">
-                  <Settings className="w-3.5 h-3.5 text-dusty" /> Account Settings
-                </Link>
-                <Link to="/app/themes" className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs text-cocoa/85 hover:bg-blush/35">
+                <Link to="/app/themes" className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-cocoa/85 hover:bg-blush/35">
                   <Palette className="w-3.5 h-3.5 text-dusty" /> Theme Settings
                 </Link>
-                <Link to="/app/privacy-settings" className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs text-cocoa/85 hover:bg-blush/35">
+                <Link to="/app/privacy-settings" className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-cocoa/85 hover:bg-blush/35">
                   <Shield className="w-3.5 h-3.5 text-dusty" /> Privacy Settings
+                </Link>
+                <Link to="/app/notifications" className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-cocoa/85 hover:bg-blush/35">
+                  <Bell className="w-3.5 h-3.5 text-dusty" /> Notifications
+                </Link>
+                <Link to="/app/help" className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-cocoa/85 hover:bg-blush/35">
+                  <HelpCircle className="w-3.5 h-3.5 text-dusty" /> Help Centre
                 </Link>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs text-rose-600 hover:bg-blush/35"
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-rose-600 hover:bg-blush/35"
                 >
                   <LogOut className="w-3.5 h-3.5" /> Logout
                 </button>
@@ -741,10 +584,58 @@ export default function AppLayout() {
         )}
       </AnimatePresence>
 
-      {/* Main Content */}
-      <main className="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto">
+      {/* Main Content (padded cleanly above mobile bottom bar) */}
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-10 max-w-7xl w-full mx-auto">
         <Outlet />
       </main>
+
+      {/* Touch-Friendly Mobile App Bottom Bar */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-roseSoft/40 bg-cream/95 backdrop-blur-md px-2 py-1.5 flex items-center justify-around print:hidden"
+      >
+        {[
+          { to: '/app', label: 'Home', icon: Home, active: location.pathname === '/app' },
+          {
+            to: '/app/memories',
+            label: 'Memories',
+            icon: Images,
+            active: MEMORIES_PATHS.some((p) => location.pathname.startsWith(p)),
+          },
+          {
+            to: '/app/life',
+            label: 'My Life',
+            icon: Sparkles,
+            active: LIFE_PATHS.some((p) => location.pathname.startsWith(p)),
+          },
+          {
+            to: '/app/letters',
+            label: 'Letters',
+            icon: Mail,
+            active: LETTERS_PATHS.some((p) => location.pathname.startsWith(p)),
+          },
+          {
+            to: myProfilePath,
+            label: 'Profile',
+            icon: UserIcon,
+            active: location.pathname === myProfilePath,
+          },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <Link
+              key={tab.label}
+              to={tab.to}
+              className={`flex flex-col items-center justify-center min-h-[44px] px-2.5 rounded-2xl text-[10px] transition ${
+                tab.active ? 'text-dusty font-semibold bg-blush/45' : 'text-muted hover:text-cocoa'
+              }`}
+            >
+              <Icon className="w-4 h-4 mb-0.5" />
+              <span>{tab.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </div>
   );
 }

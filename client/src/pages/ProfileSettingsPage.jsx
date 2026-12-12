@@ -7,6 +7,8 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/UI';
 import { DEARLY_THEMES, applyThemeAttributes, resolveThemeAndMode } from '../utils/themes';
+import GoogleAuthButton from '../components/GoogleAuthButton';
+import LumiSettingsPanel from '../components/LumiSettingsPanel';
 
 export default function ProfileSettingsPage() {
   const { user, updateUserState, refreshUser, logout } = useAuth();
@@ -48,6 +50,7 @@ export default function ProfileSettingsPage() {
 
   const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '' });
   const [linkPwForm, setLinkPwForm] = useState({ password: '', confirmPassword: '' });
+  const [linkGooglePw, setLinkGooglePw] = useState('');
   const [unlinkProofPw, setUnlinkProofPw] = useState('');
 
   // 2FA State
@@ -561,6 +564,27 @@ export default function ProfileSettingsPage() {
                 </span>
               </div>
             </div>
+            {!user?.authProviders?.google?.id && (
+              <div className="space-y-2.5 pt-2 border-t border-roseSoft/30">
+                <p className="text-xs text-cocoa font-medium">Connect your Google Account safely</p>
+                {user?.hasPassword && (
+                  <input
+                    type="password"
+                    value={linkGooglePw}
+                    onChange={(e) => setLinkGooglePw(e.target.value)}
+                    placeholder="Enter current password to verify ownership first"
+                    className="dearly-input text-xs"
+                  />
+                )}
+                <GoogleAuthButton
+                  mode="link"
+                  label="Connect Google Account"
+                  currentPassword={linkGooglePw}
+                  disabled={Boolean(user?.hasPassword && !linkGooglePw.trim())}
+                  onLinked={() => setLinkGooglePw('')}
+                />
+              </div>
+            )}
             {(user?.hasPassword && user?.authProviders?.google?.id) && (
               <div className="space-y-2 pt-2 border-t border-roseSoft/30">
                 <input
@@ -582,7 +606,7 @@ export default function ProfileSettingsPage() {
             )}
           </div>
 
-          {/* Optional Two-Factor Authentication */}
+          {/* Two-Factor Authentication */}
           <div className="dearly-card p-6 space-y-3">
             <h2 className="font-serif text-xl text-cocoa flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-dusty" /> Two-Factor Authentication
@@ -637,6 +661,8 @@ export default function ProfileSettingsPage() {
               </>
             )}
           </div>
+
+          <LumiSettingsPanel />
 
           <div className="dearly-card p-6 space-y-3">
             <h2 className="font-serif text-xl text-cocoa">Privacy, Backups &amp; Account Management</h2>

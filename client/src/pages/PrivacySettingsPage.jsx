@@ -134,9 +134,9 @@ export default function PrivacySettingsPage() {
               onChange={(e) => setBirthdayVisibility(e.target.value)}
               className="dearly-input text-xs"
             >
-              <option value="only_me">Only Me (Completely Private)</option>
-              <option value="followers">Approved Followers</option>
-              <option value="public">Public Visitors</option>
+              <option value="only_me">Only Me</option>
+              <option value="followers">Followers</option>
+              <option value="public">Public</option>
             </select>
           </div>
           <div>
@@ -146,7 +146,7 @@ export default function PrivacySettingsPage() {
               onChange={(e) => setDefaultVisibility(e.target.value)}
               className="dearly-input text-xs"
             >
-              <option value="private">Only Me (Recommended)</option>
+              <option value="private">Only Me</option>
               <option value="public">Public</option>
             </select>
           </div>

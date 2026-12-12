@@ -22,40 +22,24 @@ import PublicProfilePage from './pages/PublicProfilePage';
 import CustomiseProfilePage from './pages/CustomiseProfilePage';
 
 import DashboardPage from './pages/DashboardPage';
-import DiaryPage from './pages/DiaryPage';
-import GalleryPage from './pages/GalleryPage';
-import BooksPage from './pages/BooksPage';
-import MediaPage from './pages/MediaPage';
-import MilestonesPage from './pages/MilestonesPage';
-import TimeCapsulePage from './pages/TimeCapsulePage';
-import TimelinesPage from './pages/TimelinesPage';
+import MyMemoriesPage from './pages/MyMemoriesPage';
+import MyLifePage from './pages/MyLifePage';
+import MyCollectionsPage from './pages/MyCollectionsPage';
+import LettersHubPage from './pages/LettersHubPage';
 import RecapsPage from './pages/RecapsPage';
 import YearbooksPage from './pages/YearbooksPage';
-import VoiceNotesPage from './pages/VoiceNotesPage';
 import CalendarPage from './pages/CalendarPage';
 import NotificationsPage from './pages/NotificationsPage';
 import ProfileSettingsPage from './pages/ProfileSettingsPage';
 import SearchPage from './pages/SearchPage';
 
-import MemoryJarPage from './pages/MemoryJarPage';
-import OnThisDayPage from './pages/OnThisDayPage';
-import LifeChaptersPage from './pages/LifeChaptersPage';
 import WrappedPage from './pages/WrappedPage';
-import VisionBoardPage from './pages/VisionBoardPage';
 import HabitsPage from './pages/HabitsPage';
-import BucketListPage from './pages/BucketListPage';
-import LittleThingsPage from './pages/LittleThingsPage';
-import SoundtrackPage from './pages/SoundtrackPage';
-import LettersToPeoplePage from './pages/LettersToPeoplePage';
-import MemoryMapPage from './pages/MemoryMapPage';
 import TimeMachinePage from './pages/TimeMachinePage';
-import BirthdayPage from './pages/BirthdayPage';
 import StorageRecyclePage from './pages/StorageRecyclePage';
 import ThemeSettingsPage from './pages/ThemeSettingsPage';
 import DiscoverPeoplePage from './pages/DiscoverPeoplePage';
 import ConnectionsPage from './pages/ConnectionsPage';
-import InboxPage from './pages/InboxPage';
-import MemoryCapsulesPage from './pages/MemoryCapsulesPage';
 import PrivacySettingsPage from './pages/PrivacySettingsPage';
 import HelpCentrePage from './pages/HelpCentrePage';
 
@@ -136,6 +120,7 @@ export default function App() {
             <Route path="/timeline/:slug" element={<PublicTimelinePage />} />
             <Route path="/letter/:slug" element={<PublicLetterPage />} />
             <Route path="/profile/:username" element={<PublicProfilePage />} />
+            <Route path="/discover" element={<DiscoverPeoplePage />} />
             <Route path="/about" element={<LegalPage pageKey="about" />} />
             <Route path="/privacy" element={<LegalPage pageKey="privacy" />} />
             <Route path="/terms" element={<LegalPage pageKey="terms" />} />
@@ -151,16 +136,39 @@ export default function App() {
               }
             >
               <Route index element={<DashboardPage />} />
-              <Route path="diary" element={<DiaryPage />} />
-              <Route path="gallery" element={<GalleryPage />} />
-              <Route path="books" element={<BooksPage />} />
-              <Route path="media" element={<MediaPage />} />
-              <Route path="milestones" element={<MilestonesPage />} />
-              <Route path="time-capsule" element={<TimeCapsulePage />} />
-              <Route path="timelines" element={<TimelinesPage />} />
+
+              {/* Consolidated Navigation Hubs */}
+              <Route path="memories" element={<MyMemoriesPage />} />
+              <Route path="life" element={<MyLifePage />} />
+              <Route path="collections" element={<MyCollectionsPage />} />
+              <Route path="letters" element={<LettersHubPage />} />
+
+              {/* Legacy Sub-Feature Routes Preserved via Tab Deep-Link Redirects */}
+              <Route path="diary" element={<Navigate to="/app/memories?tab=journal" replace />} />
+              <Route path="gallery" element={<Navigate to="/app/memories?tab=gallery" replace />} />
+              <Route path="voice-notes" element={<Navigate to="/app/memories?tab=voice" replace />} />
+              <Route path="memory-jar" element={<Navigate to="/app/memories?tab=jar" replace />} />
+              <Route path="on-this-day" element={<Navigate to="/app/memories?tab=on-this-day" replace />} />
+              <Route path="timelines" element={<Navigate to="/app/memories?tab=timeline" replace />} />
+
+              <Route path="books" element={<Navigate to="/app/life?tab=reading" replace />} />
+              <Route path="media" element={<Navigate to="/app/life?tab=media" replace />} />
+              <Route path="chapters" element={<Navigate to="/app/life?tab=chapters" replace />} />
+              <Route path="milestones" element={<Navigate to="/app/life?tab=milestones" replace />} />
+              <Route path="bucket-list" element={<Navigate to="/app/life?tab=bucket" replace />} />
+              <Route path="vision-board" element={<Navigate to="/app/life?tab=vision-board" replace />} />
+
+              <Route path="favorites" element={<Navigate to="/app/collections?tab=little-things" replace />} />
+              <Route path="soundtrack" element={<Navigate to="/app/collections?tab=soundtrack" replace />} />
+
+              <Route path="inbox" element={<Navigate to="/app/letters?tab=received" replace />} />
+              <Route path="time-capsule" element={<Navigate to="/app/letters?tab=future-me" replace />} />
+              <Route path="birthday" element={<Navigate to="/app/letters?tab=birthday" replace />} />
+              <Route path="capsules" element={<Navigate to="/app/letters?tab=capsules" replace />} />
+
+              {/* Companion Utilities & Profile */}
               <Route path="recaps" element={<RecapsPage />} />
               <Route path="yearbooks" element={<YearbooksPage />} />
-              <Route path="voice-notes" element={<VoiceNotesPage />} />
               <Route path="calendar" element={<CalendarPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="settings" element={<ProfileSettingsPage />} />
@@ -170,24 +178,11 @@ export default function App() {
               <Route path="discover" element={<DiscoverPeoplePage />} />
               <Route path="followers" element={<ConnectionsPage />} />
               <Route path="following" element={<ConnectionsPage />} />
-              <Route path="inbox" element={<InboxPage />} />
-              <Route path="capsules" element={<MemoryCapsulesPage />} />
               <Route path="privacy-settings" element={<PrivacySettingsPage />} />
               <Route path="search" element={<SearchPage />} />
-
-              <Route path="memory-jar" element={<MemoryJarPage />} />
-              <Route path="on-this-day" element={<OnThisDayPage />} />
-              <Route path="chapters" element={<LifeChaptersPage />} />
               <Route path="wrapped" element={<WrappedPage />} />
-              <Route path="vision-board" element={<VisionBoardPage />} />
               <Route path="habits" element={<HabitsPage />} />
-              <Route path="bucket-list" element={<BucketListPage />} />
-              <Route path="favorites" element={<LittleThingsPage />} />
-              <Route path="soundtrack" element={<SoundtrackPage />} />
-              <Route path="letters" element={<LettersToPeoplePage />} />
-              <Route path="map" element={<MemoryMapPage />} />
               <Route path="time-machine" element={<TimeMachinePage />} />
-              <Route path="birthday" element={<BirthdayPage />} />
               <Route path="storage" element={<StorageRecyclePage />} />
               <Route path="themes" element={<ThemeSettingsPage />} />
               <Route path="help" element={<HelpCentrePage />} />

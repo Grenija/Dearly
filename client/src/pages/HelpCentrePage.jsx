@@ -86,7 +86,7 @@ export default function HelpCentrePage() {
               Guides, Answers &amp; Little Tips ♡
             </h1>
             <p className="text-sm text-muted">
-              Browse step-by-step tutorials, privacy answers, and troubleshooting steps — or open Dearly Guide anytime in the bottom-right corner.
+              Browse step-by-step tutorials, privacy answers, and troubleshooting steps — or open Lumi anytime in the bottom-right corner.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -95,7 +95,7 @@ export default function HelpCentrePage() {
               onClick={openGuideWidget}
               className="inline-flex items-center gap-2 rounded-full bg-btnBg text-btnText px-4 py-2 text-xs sm:text-sm font-medium hover:opacity-90 transition shadow-sm"
             >
-              <Sparkles className="w-4 h-4" /> Chat with Dearly Guide
+              <Sparkles className="w-4 h-4" /> Chat with Lumi
             </button>
             <Link
               to="/contact"
@@ -139,7 +139,7 @@ export default function HelpCentrePage() {
           searchResults.features.length === 0 &&
           searchResults.troubleshooting.length === 0 ? (
             <p className="text-sm text-muted">
-              No exact matches found. Try asking Dearly Guide in your own words using the button above!
+              No exact matches found. Try asking Lumi in your own words using the button above!
             </p>
           ) : (
             <div className="grid sm:grid-cols-2 gap-3">

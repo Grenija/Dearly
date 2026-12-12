@@ -5,8 +5,15 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
-export default function GoogleAuthButton({ label = 'Continue with Google', onTwoFactorRequired }) {
-  const { googleSignIn } = useAuth();
+export default function GoogleAuthButton({
+  label = 'Continue with Google',
+  mode = 'auth', // 'auth' | 'link'
+  currentPassword = '',
+  disabled = false,
+  onLinked,
+  onTwoFactorRequired,
+}) {
+  const { googleSignIn, updateUserState } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const btnContainerRef = useRef(null);
@@ -39,7 +46,7 @@ export default function GoogleAuthButton({ label = 'Continue with Google', onTwo
   }, [clientId]);
 
   useEffect(() => {
-    if (!clientId) return undefined;
+    if (!clientId || disabled) return undefined;
 
     const initGsi = () => {
       if (!window.google?.accounts?.id || !btnContainerRef.current) return;
@@ -52,6 +59,17 @@ export default function GoogleAuthButton({ label = 'Continue with Google', onTwo
           }
           setSigningIn(true);
           try {
+            if (mode === 'link') {
+              const { data } = await api.post('/auth/link-google', {
+                credential: response.credential,
+                currentPassword,
+              });
+              if (data.user) updateUserState(data.user);
+              showToast(data.message || 'Google Account connected safely ♡');
+              if (onLinked) onLinked(data.user);
+              return;
+            }
+
             const result = await googleSignIn(response.credential);
             if (result.requiresTwoFactor && onTwoFactorRequired) {
               onTwoFactorRequired(result.tempToken);
@@ -71,8 +89,8 @@ export default function GoogleAuthButton({ label = 'Continue with Google', onTwo
         theme: 'outline',
         size: 'large',
         shape: 'pill',
-        width: 340,
-        text: 'continue_with',
+        width: 320,
+        text: mode === 'link' ? 'continue_with' : 'continue_with',
       });
       setGsiReady(true);
     };
@@ -95,10 +113,10 @@ export default function GoogleAuthButton({ label = 'Continue with Google', onTwo
     script.onload = initGsi;
     document.head.appendChild(script);
     return undefined;
-  }, [clientId, googleSignIn, navigate, onTwoFactorRequired, showToast]);
+  }, [clientId, currentPassword, disabled, googleSignIn, mode, navigate, onLinked, onTwoFactorRequired, showToast, updateUserState]);
 
   const handleFallbackClick = () => {
-    if (!configLoaded) return;
+    if (!configLoaded || disabled) return;
     showToast(
       clientId
         ? 'Google sign-in is temporarily unavailable. Please try again in a moment.'
@@ -111,11 +129,12 @@ export default function GoogleAuthButton({ label = 'Continue with Google', onTwo
     <div className="w-full">
       {signingIn && (
         <div className="flex items-center justify-center gap-2 py-2.5 text-xs text-cocoa">
-          <Loader2 className="w-4 h-4 animate-spin text-dusty" /> Signing in with Google...
+          <Loader2 className="w-4 h-4 animate-spin text-dusty" />{' '}
+          {mode === 'link' ? 'Linking Google Account...' : 'Signing in with Google...'}
         </div>
       )}
 
-      {!signingIn && clientId ? (
+      {!signingIn && !disabled && clientId ? (
         <div className="flex justify-center">
           <div ref={btnContainerRef} className={gsiReady ? '' : 'hidden'} />
           {!gsiReady && (
@@ -133,7 +152,7 @@ export default function GoogleAuthButton({ label = 'Continue with Google', onTwo
       ) : !signingIn ? (
         <button
           type="button"
-          disabled={!configLoaded}
+          disabled={!configLoaded || disabled}
           onClick={handleFallbackClick}
           className="w-full flex items-center justify-center gap-3 rounded-full border border-roseSoft/60 bg-white px-5 py-2.5 text-sm font-medium text-cocoa hover:bg-blush/25 transition shadow-sm disabled:opacity-60"
         >

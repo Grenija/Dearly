@@ -6,7 +6,6 @@ const router = express.Router();
 
 router.use(protect);
 
-router.get('/map', exploreController.getMemoryMap);
 router.get('/time-machine', exploreController.getTimeMachine);
 router.get('/birthday', exploreController.getBirthdayCountdown);
 

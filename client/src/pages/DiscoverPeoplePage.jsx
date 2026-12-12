@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Compass, Globe, Lock, Search, Sparkles, UserCheck, UserPlus, Users } from 'lucide-react';
 import api, { resolveMediaUrl } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { EmptyState, LoadingState } from '../components/UI';
 import SocialInteractionBar from '../components/SocialInteractionBar';
 
 export default function DiscoverPeoplePage() {
+  const { user } = useAuth();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const { showToast } = useToast();
 
@@ -46,6 +49,10 @@ export default function DiscoverPeoplePage() {
   }, [loadPeople]);
 
   const handleFollowToggle = async (person) => {
+    if (!user) {
+      showToast('Sign in to follow people on Dearly ♡', 'info');
+      return;
+    }
     setBusyId(person._id);
     try {
       if (person.followStatus === 'accepted' || person.followStatus === 'pending') {
@@ -63,8 +70,33 @@ export default function DiscoverPeoplePage() {
     }
   };
 
+  const isStandalonePublic = !location.pathname.startsWith('/app');
+
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className={`space-y-6 max-w-5xl ${isStandalonePublic ? 'mx-auto px-4 py-8' : ''}`}>
+      {isStandalonePublic && (
+        <div className="flex items-center justify-between gap-3 pb-3 border-b border-roseSoft/30">
+          <Link to="/" className="font-serif text-2xl text-cocoa flex items-center gap-1.5">
+            Dearly <span className="text-dusty">♡</span>
+          </Link>
+          <div className="flex items-center gap-2">
+            {user ? (
+              <Link to="/app" className="dearly-btn-primary text-xs py-1.5 px-4">
+                Back to Sanctuary
+              </Link>
+            ) : (
+              <>
+                <Link to="/login" className="dearly-btn-soft text-xs py-1.5 px-4">
+                  Sign In
+                </Link>
+                <Link to="/register" className="dearly-btn-primary text-xs py-1.5 px-4">
+                  Sign Up with Google
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-serif text-3xl text-cocoa flex items-center gap-2">

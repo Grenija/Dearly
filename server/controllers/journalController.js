@@ -133,7 +133,11 @@ exports.getEntries = asyncHandler(async (req, res) => {
   const skip = (pageNum - 1) * limitNum;
 
   const [entries, total, publishedDates] = await Promise.all([
-    JournalEntry.find(filter).sort({ entryDate: -1, createdAt: -1 }).skip(skip).limit(limitNum),
+    JournalEntry.find(filter)
+      .populate('allowedUsers', 'username name')
+      .sort({ entryDate: -1, createdAt: -1 })
+      .skip(skip)
+      .limit(limitNum),
     JournalEntry.countDocuments(filter),
     JournalEntry.find({ owner: req.user._id, isDraft: false, deletedAt: null })
       .select('entryDate mood')

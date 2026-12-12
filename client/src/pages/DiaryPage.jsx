@@ -279,6 +279,7 @@ export default function DiaryPage() {
       weather: '',
       location: '',
       visibility: 'private',
+      allowedUsernames: '',
       isFavorite: false,
       isDraft: false,
       isPinLocked: false,
@@ -402,6 +403,12 @@ export default function DiaryPage() {
       weather: entry.weather || '',
       location: entry.location || '',
       visibility: entry.visibility || 'private',
+      allowedUsernames: Array.isArray(entry.allowedUsers)
+        ? entry.allowedUsers
+            .map((u) => (typeof u === 'object' ? u.username : ''))
+            .filter(Boolean)
+            .join(', ')
+        : '',
       isFavorite: Boolean(entry.isFavorite),
       isDraft: Boolean(entry.isDraft),
       isPinLocked: Boolean(entry.isPinLocked),
