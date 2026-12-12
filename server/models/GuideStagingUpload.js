@@ -19,7 +19,7 @@ const guideStagingUploadSchema = new mongoose.Schema(
     },
     mediaType: {
       type: String,
-      enum: ['image', 'video', 'audio'],
+      enum: ['image', 'video', 'audio', 'document'],
       required: true,
     },
     mimeType: {
@@ -34,6 +34,11 @@ const guideStagingUploadSchema = new mongoose.Schema(
     sizeBytes: {
       type: Number,
       default: 0,
+    },
+    extractedTextSnippet: {
+      type: String,
+      default: '',
+      maxlength: 1800,
     },
     consumedAt: {
       type: Date,

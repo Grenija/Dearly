@@ -6,7 +6,7 @@ import { ToastProvider } from './context/ToastContext';
 import { ProtectedRoute } from './components/UI';
 import AppLayout from './layouts/AppLayout';
 import AdminLayout from './layouts/AdminLayout';
-import DearlyGuide from './components/DearlyGuide';
+import { LumiCompanion } from './components/lumi';
 import OnboardingModal from './components/OnboardingModal';
 
 import LandingPage from './pages/LandingPage';
@@ -96,7 +96,7 @@ function GlobalGuideHost() {
         onClose={() => setOnboardingOpen(false)}
         onOpenGuide={() => setGuideOpenSignal((n) => n + 1)}
       />
-      <DearlyGuide
+      <LumiCompanion
         openSignal={guideOpenSignal}
         onOpenOnboarding={() => setOnboardingOpen(true)}
       />

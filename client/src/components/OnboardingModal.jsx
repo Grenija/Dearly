@@ -4,23 +4,25 @@ import { Check, Circle, SkipForward, Sparkles } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Modal } from './UI';
+import { LumiAvatar } from './lumi';
 
 export default function OnboardingModal({ open, onClose, onOpenGuide }) {
   const { updateUserState } = useAuth();
   const navigate = useNavigate();
 
   const [onboarding, setOnboarding] = useState(null);
+  const [lumiPref, setLumiPref] = useState(null);
   const [busyStep, setBusyStep] = useState('');
 
   useEffect(() => {
     if (!open) return;
     let active = true;
     api
-      .get('/assistant/onboarding')
+      .get('/ai/onboarding')
       .then((res) => {
-        if (active && res.data?.onboarding) {
-          setOnboarding(res.data.onboarding);
-        }
+        if (!active) return;
+        if (res.data?.onboarding) setOnboarding(res.data.onboarding);
+        if (res.data?.lumi) setLumiPref(res.data.lumi);
       })
       .catch(() => {});
     return () => {
@@ -76,6 +78,20 @@ export default function OnboardingModal({ open, onClose, onOpenGuide }) {
         <p className="text-sm text-cocoa/85 leading-relaxed">
           Let&apos;s set up your Dearly experience gently, at your own pace. Everything starts private unless you choose to share it, and you can skip any step or reopen this guide anytime.
         </p>
+
+        {lumiPref && (
+          <div className="rounded-2xl border border-roseSoft/55 bg-blush/30 p-3 flex items-center gap-3">
+            <LumiAvatar size={44} personality={lumiPref.personality} interactionState="greeting" />
+            <div className="text-xs space-y-0.5">
+              <p className="font-semibold text-cocoa">
+                Meet Lumi — your {lumiPref.personality} companion ♡
+              </p>
+              <p className="text-muted">
+                You were matched with Lumi&apos;s {lumiPref.personality} voice! You can switch personalities or animations anytime in settings.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Progress header */}
         <div className="rounded-2xl border border-roseSoft/45 bg-ivory/80 p-3.5">
@@ -171,7 +187,7 @@ export default function OnboardingModal({ open, onClose, onOpenGuide }) {
               }}
               className="inline-flex items-center gap-1.5 text-xs font-medium text-dusty hover:underline"
             >
-              <Sparkles className="w-3.5 h-3.5" /> Ask Dearly Guide
+              <Sparkles className="w-3.5 h-3.5" /> Ask Lumi
             </button>
             <button
               type="button"

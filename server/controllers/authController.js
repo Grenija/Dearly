@@ -724,6 +724,16 @@ exports.googleAuth = asyncHandler(async (req, res) => {
       message: 'Signed in with Google. You can also set a password anytime in Account Settings.',
       link: '/app/settings',
     });
+
+    const LumiCompanionPreference = require('../models/LumiCompanionPreference');
+    await LumiCompanionPreference.create({
+      user: user._id,
+      personality: initialPersonality,
+      randomExpressionsEnabled: true,
+      idleAnimationsEnabled: true,
+      reducedMotion: false,
+      soundEnabled: false,
+    }).catch(() => null);
   }
 
   if (user.accountStatus === 'suspended') {

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Loader2, Sparkles, Volume2, VolumeX } from 'lucide-react';
-import api from '../services/api';
-import { useAuth } from '../context/AuthContext';
-import { useToast } from '../context/ToastContext';
-import LumiMascot, { LUMI_EXPRESSIONS, LUMI_PERSONALITIES, playLumiChime } from './LumiMascot';
+import api from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import LumiAvatar from './LumiAvatar';
+import LumiPersonalitySelector from './LumiPersonalitySelector';
+import { LUMI_EXPRESSIONS, playLumiChime } from './lumiConstants';
 
-export default function LumiSettingsPanel({ compact = false }) {
+export default function LumiCompanionSettings({ compact = false, onSettingsUpdated }) {
   const { user, updateUserState } = useAuth();
   const { showToast } = useToast();
 
@@ -18,6 +20,7 @@ export default function LumiSettingsPanel({ compact = false }) {
     idleAnimationsEnabled: user?.preferences?.lumi?.idleAnimationsEnabled ?? true,
     reducedMotion: user?.preferences?.lumi?.reducedMotion ?? false,
     soundEnabled: user?.preferences?.lumi?.soundEnabled ?? false,
+    externalAttachmentAnalysisConsent: false,
   });
 
   useEffect(() => {
@@ -44,12 +47,15 @@ export default function LumiSettingsPanel({ compact = false }) {
     setSaving(true);
     try {
       const { data } = await api.patch('/ai/companion', patch);
-      if (data.lumi) setSettings(data.lumi);
+      if (data.lumi) {
+        setSettings(data.lumi);
+        if (onSettingsUpdated) onSettingsUpdated(data.lumi);
+      }
       if (data.user) updateUserState(data.user);
       if (patch.soundEnabled) playLumiChime(true);
-      showToast('Lumi preferences saved ♡');
+      showToast('Lumi companion settings updated ♡');
     } catch (err) {
-      showToast(err.response?.data?.message || 'Could not update Lumi settings.', 'error');
+      showToast(err.response?.data?.message || 'Could not save Lumi preferences.', 'error');
     } finally {
       setSaving(false);
     }
@@ -58,17 +64,17 @@ export default function LumiSettingsPanel({ compact = false }) {
   if (loading) {
     return (
       <div className="dearly-card p-6 flex items-center gap-2 text-xs text-muted">
-        <Loader2 className="w-4 h-4 animate-spin text-dusty" /> Loading Lumi companion preferences...
+        <Loader2 className="w-4 h-4 animate-spin text-dusty" /> Loading Lumi preferences...
       </div>
     );
   }
 
   return (
-    <div className="dearly-card p-6 space-y-5">
+    <div className="dearly-card p-5 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-16 h-16 rounded-2xl bg-blush/40 border border-roseSoft/50 flex items-center justify-center shrink-0">
-            <LumiMascot
+            <LumiAvatar
               size={56}
               expression={previewExpression}
               personality={settings.personality}
@@ -82,17 +88,17 @@ export default function LumiSettingsPanel({ compact = false }) {
               Lumi Companion <Sparkles className="w-4 h-4 text-dusty" />
             </h2>
             <p className="text-xs text-muted">
-              Personalise Lumi&apos;s personality, expressions, and gentle motion across all your devices.
+              Customise Lumi&apos;s personality, subtle expressions, and comfort preferences across your devices.
             </p>
           </div>
         </div>
-        {saving && <span className="text-[11px] text-dusty">Saving...</span>}
+        {saving && <span className="text-[11px] text-dusty font-medium">Saving...</span>}
       </div>
 
-      {/* Expression Tester */}
+      {/* Expression tester */}
       {!compact && (
         <div>
-          <label className="text-xs text-muted block mb-1.5">Preview Lumi&apos;s Expressions</label>
+          <label className="text-xs text-muted block mb-1.5">Test Lumi&apos;s 12 Expressions</label>
           <div className="flex flex-wrap gap-1.5">
             {LUMI_EXPRESSIONS.map((exp) => (
               <button
@@ -112,32 +118,16 @@ export default function LumiSettingsPanel({ compact = false }) {
         </div>
       )}
 
-      {/* Personality Selector */}
-      <div>
-        <label className="text-xs text-muted block mb-2">Personality Style</label>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
-          {LUMI_PERSONALITIES.map((p) => {
-            const active = settings.personality === p.id;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => persistUpdate({ personality: p.id })}
-                className={`text-left rounded-2xl border p-3 transition ${
-                  active
-                    ? 'border-dusty bg-blush/45 shadow-sm'
-                    : 'border-roseSoft/40 bg-cream/70 hover:bg-blush/25'
-                }`}
-              >
-                <p className="text-xs font-semibold text-cocoa">{p.label}</p>
-                <p className="text-[11px] text-muted mt-0.5 leading-snug">{p.summary}</p>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {/* 5-Personality Selector + Preview */}
+      <LumiPersonalitySelector
+        selectedPersonality={settings.personality}
+        onSelectSave={(id) => persistUpdate({ personality: id })}
+        saving={saving}
+        reducedMotion={settings.reducedMotion}
+        compact={compact}
+      />
 
-      {/* Behavior Toggles */}
+      {/* Animation, Reduced Motion, Sound & Consent Toggles */}
       <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
         <label className="flex items-center justify-between gap-3 rounded-xl bg-cream border border-roseSoft/35 px-3.5 py-2.5 cursor-pointer">
           <span className="text-cocoa font-medium">Idle Animations</span>
@@ -183,6 +173,21 @@ export default function LumiSettingsPanel({ compact = false }) {
             checked={Boolean(settings.soundEnabled)}
             onChange={(e) => persistUpdate({ soundEnabled: e.target.checked })}
             className="rounded accent-dusty"
+          />
+        </label>
+
+        <label className="sm:col-span-2 flex items-start justify-between gap-3 rounded-xl bg-cream border border-roseSoft/35 px-3.5 py-2.5 cursor-pointer">
+          <div>
+            <p className="text-cocoa font-medium">Allow External Attachment Analysis (Optional)</p>
+            <p className="text-[11px] text-muted mt-0.5">
+              Off by default. Your private attachments are never sent to external AI analysis models unless you opt in here and explicitly attach files.
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            checked={Boolean(settings.externalAttachmentAnalysisConsent)}
+            onChange={(e) => persistUpdate({ externalAttachmentAnalysisConsent: e.target.checked })}
+            className="rounded accent-dusty mt-1 shrink-0"
           />
         </label>
       </div>

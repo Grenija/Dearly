@@ -8,7 +8,7 @@ import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/UI';
 import { DEARLY_THEMES, applyThemeAttributes, resolveThemeAndMode } from '../utils/themes';
 import GoogleAuthButton from '../components/GoogleAuthButton';
-import LumiSettingsPanel from '../components/LumiSettingsPanel';
+import { LumiCompanionSettings } from '../components/lumi';
 
 export default function ProfileSettingsPage() {
   const { user, updateUserState, refreshUser, logout } = useAuth();
@@ -662,7 +662,7 @@ export default function ProfileSettingsPage() {
             )}
           </div>
 
-          <LumiSettingsPanel />
+          <LumiCompanionSettings />
 
           <div className="dearly-card p-6 space-y-3">
             <h2 className="font-serif text-xl text-cocoa">Privacy, Backups &amp; Account Management</h2>

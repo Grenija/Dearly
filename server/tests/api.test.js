@@ -1169,6 +1169,11 @@ test('Dearly Guide Interactive Explorer, Tutorials, Persistent History, Isolatio
     .get('/api/assistant/conversations')
     .set('Authorization', `Bearer ${tokenA}`);
   assert.equal(listAAfter.body.conversations.some((c) => String(c._id) === String(convId)), false);
+
+  await request(app)
+    .put('/api/auth/profile')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ preferences: { saveGuideHistory: true } });
 });
 
 test('Admin Portal: Initial Super Admin, RBAC Permissions, Privacy Guardrails, Moderation, Platform & System APIs', async () => {
@@ -1745,4 +1750,215 @@ test('Full Privacy Matrix, Stale Signed URL Denial, Lumi Companion Personalities
   assert.equal(confirmRetry.status, 200);
   assert.equal(confirmRetry.body.alreadySaved, true);
   assert.equal(await Memory.countDocuments({ title: 'Afternoon Tea Save' }), countBefore + 1);
+});
+
+test('Complete Lumi AI Rebuild: Personalities, Previews, Documents/Multi-File Context, Collections/Voice/Jar/Vision Workflows & Cancel', async () => {
+  const LumiCompanionPreference = require('../models/LumiCompanionPreference');
+  const GuideConversation = require('../models/GuideConversation');
+  const GuideStagingUpload = require('../models/GuideStagingUpload');
+  const PersonalCollection = require('../models/PersonalCollection');
+  const MemoryJar = require('../models/MemoryJar');
+  const VisionBoard = require('../models/VisionBoard');
+  const VoiceNote = require('../models/VoiceNote');
+  const JournalEntry = require('../models/JournalEntry');
+  const Album = require('../models/Album');
+
+  const tinyPng = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64'
+  );
+
+  // 1. Personality preview (without saving) + change + DB persistence in LumiCompanionPreference
+  const previewRes = await request(app)
+    .post('/api/ai/companion/preview')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ personality: 'Playful' });
+  assert.equal(previewRes.status, 200);
+  assert.match(previewRes.body.preview.exampleMessage, /Ooh/i);
+
+  const patchPlayful = await request(app)
+    .patch('/api/ai/companion')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ personality: 'Playful', idleAnimationsEnabled: true, soundEnabled: false });
+  assert.equal(patchPlayful.status, 200);
+  assert.equal(patchPlayful.body.lumi.personality, 'Playful');
+
+  const prefDoc = await LumiCompanionPreference.findOne({ user: (await User.findOne({ username: 'clara_test' }))._id });
+  assert.equal(prefDoc.personality, 'Playful');
+
+  // 2. Reject dangerous .html / .exe, accept multi-file (2 PNGs) and .txt document extraction
+  const badHtml = await request(app)
+    .post('/api/ai/attachments')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .attach('files', Buffer.from('<script>alert(1)</script>'), { filename: 'evil.html', contentType: 'text/html' });
+  assert.equal(badHtml.status, 400);
+
+  const multiPng = await request(app)
+    .post('/api/ai/attachments')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .attach('files', tinyPng, { filename: 'kyoto-temple.png', contentType: 'image/png' })
+    .attach('files', tinyPng, { filename: 'kyoto-blossom.png', contentType: 'image/png' });
+  assert.equal(multiPng.status, 201);
+  assert.equal(multiPng.body.attachments.length, 2);
+  const albumAttIds = multiPng.body.attachments.map((a) => a._id);
+
+  // 3. Multi-turn context: send attachments with "I want to save these photos" -> follow-up "Create a new album called Kyoto Spring"
+  const turn1 = await request(app)
+    .post('/api/ai/chat')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({
+      message: 'I want to save these photos',
+      attachmentIds: albumAttIds,
+      currentPage: '/app',
+    });
+  assert.equal(turn1.status, 200);
+  assert.ok(turn1.body.conversationId);
+  assert.match(turn1.body.answer, /Ooh/i); // Playful personality tone!
+
+  const turn2 = await request(app)
+    .post('/api/ai/chat')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({
+      conversationId: turn1.body.conversationId,
+      message: 'Create a new album named Kyoto Spring',
+    });
+  assert.equal(turn2.status, 200);
+  assert.ok(turn2.body.preparedAction);
+  assert.equal(turn2.body.preparedAction.preview.destination, 'album_create');
+  assert.equal(turn2.body.preparedAction.preview.attachments.length, 2);
+
+  // Confirm multi-photo new album creation -> creates real Album & both Memory photos!
+  const confirmAlbum = await request(app)
+    .post('/api/ai/actions/confirm')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({
+      confirmed: true,
+      conversationId: turn1.body.conversationId,
+      destination: 'album_create',
+      attachmentIds: albumAttIds,
+      data: { newAlbumTitle: 'Kyoto Spring', visibility: 'followers' },
+    });
+  assert.equal(confirmAlbum.status, 201);
+  assert.match(confirmAlbum.body.destinationRoute, /\/app\/memories\?tab=gallery&album=/);
+  assert.ok(await Album.findById(confirmAlbum.body.recordId));
+
+  // 4. Document attachment (.txt) -> Journal Entry workflow
+  const docUpload = await request(app)
+    .post('/api/ai/attachments')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .attach('files', Buffer.from('Morning walk beside the river.'), { filename: 'walk.txt', contentType: 'text/plain' });
+  assert.equal(docUpload.status, 201);
+  assert.equal(docUpload.body.attachment.mediaType, 'document');
+  const confirmJournal = await request(app)
+    .post('/api/ai/actions/confirm')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({
+      confirmed: true,
+      destination: 'journal',
+      attachmentIds: [docUpload.body.attachment._id],
+      data: { title: 'River Walk Draft', visibility: 'only_me' },
+    });
+  assert.equal(confirmJournal.status, 201);
+  const savedJournal = await JournalEntry.findById(confirmJournal.body.recordId);
+  assert.match(savedJournal.plainText, /Morning walk beside the river/);
+
+  // 5. Voice Memory (.mp3), Memory Jar, Vision Board, and My Collections confirmed saves
+  const mp3Upload = await request(app)
+    .post('/api/ai/attachments')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .attach('files', Buffer.from('ID3_DUMMY_MP3'), { filename: 'note.mp3', contentType: 'audio/mpeg' });
+  assert.equal(mp3Upload.status, 201);
+  const confirmVoice = await request(app)
+    .post('/api/ai/actions/confirm')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({
+      confirmed: true,
+      destination: 'voice_note',
+      attachmentIds: [mp3Upload.body.attachment._id],
+      data: { title: 'Evening Voice Memo', visibility: 'only_me' },
+    });
+  assert.equal(confirmVoice.status, 201);
+  assert.ok(await VoiceNote.findById(confirmVoice.body.recordId));
+
+  const confirmJar = await request(app)
+    .post('/api/ai/actions/confirm')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ confirmed: true, destination: 'memory_jar', data: { title: 'Raindrop coffee', content: 'Cozy matcha in the rain' } });
+  assert.equal(confirmJar.status, 201);
+  assert.ok(await MemoryJar.findById(confirmJar.body.recordId));
+
+  const confirmVb = await request(app)
+    .post('/api/ai/actions/confirm')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ confirmed: true, destination: 'vision_board', data: { title: 'Read 24 books this year', content: 'Quiet reading mornings' } });
+  assert.equal(confirmVb.status, 201);
+  assert.ok(await VisionBoard.findById(confirmVb.body.recordId));
+
+  const confirmCol = await request(app)
+    .post('/api/ai/actions/confirm')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ confirmed: true, destination: 'collection', data: { title: 'Rosewood Bakery', collectionCategory: 'Cafés' } });
+  assert.equal(confirmCol.status, 201);
+  assert.ok(await PersonalCollection.findById(confirmCol.body.recordId));
+
+  // 6. POST /api/ai/actions/cancel clears pendingAction state and deletes temporary upload
+  const cancelUpload = await request(app)
+    .post('/api/ai/attachments')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .attach('files', tinyPng, { filename: 'cancel-me.png', contentType: 'image/png' });
+  assert.equal(cancelUpload.status, 201);
+  const cancelUploadId = cancelUpload.body.attachment._id;
+
+  const prepCancel = await request(app)
+    .post('/api/ai/actions/prepare')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ destination: 'memory_photo', attachmentIds: [cancelUploadId], conversationId: turn1.body.conversationId });
+  assert.equal(prepCancel.status, 200);
+
+  const cancelRes = await request(app)
+    .post('/api/ai/actions/cancel')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ conversationId: turn1.body.conversationId, attachmentIds: [cancelUploadId] });
+  assert.equal(cancelRes.status, 200);
+  assert.equal(await GuideStagingUpload.findById(cancelUploadId), null);
+  const convAfterCancel = await GuideConversation.findById(turn1.body.conversationId);
+  assert.equal(convAfterCancel.pendingAction.status, 'cancelled');
+
+  // 7. Live LLM Provider Prompt Check & Rate-Limit (429) Resilience
+  const origFetch = global.fetch;
+  const savedOpenAi = process.env.OPENAI_API_KEY;
+  try {
+    process.env.OPENAI_API_KEY = 'sk-lumi-verify';
+    let capturedSystem = '';
+    global.fetch = async (url, opts) => {
+      const body = JSON.parse(opts.body);
+      capturedSystem = body.messages?.[0]?.content || '';
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ choices: [{ message: { content: 'Ooh, I would love to help with that! ✨' } }] }),
+      };
+    };
+
+    const liveChat = await request(app)
+      .post('/api/ai/chat')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ message: 'Tell me what I can do on Dearly', currentPage: '/app' });
+    assert.equal(liveChat.status, 200);
+    assert.equal(liveChat.body.provider, 'openai');
+    assert.match(capturedSystem, /ACTIVE PERSONALITY:\s*Playful/i);
+    assert.equal(capturedSystem.includes('Personal Memory Map is NOT available'), true);
+
+    // Rate-limit (429) returns friendly 429 error instead of crashing
+    global.fetch = async () => ({ ok: false, status: 429, json: async () => ({}) });
+    const rateLimited = await request(app)
+      .post('/api/ai/chat')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ message: 'Still there Lumi?' });
+    assert.equal(rateLimited.status, 429);
+  } finally {
+    global.fetch = origFetch;
+    if (savedOpenAi === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = savedOpenAi;
+  }
 });

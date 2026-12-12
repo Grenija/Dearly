@@ -12,6 +12,7 @@ require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') }
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Notification = require('../models/Notification');
+const LumiCompanionPreference = require('../models/LumiCompanionPreference');
 
 const LUMI_PERSONALITIES = ['Sweetheart', 'Playful', 'Calm', 'Curious', 'Elegant'];
 
@@ -28,14 +29,26 @@ async function runMigration({ closeConnection = true } = {}) {
   for (let i = 0; i < users.length; i += 1) {
     const user = users[i];
     const currentLumi = user.preferences?.lumi || {};
+    const existingPref = await LumiCompanionPreference.findOne({ user: user._id });
     let changed = false;
 
+    const assignedPersonality = existingPref?.personality || currentLumi.personality || LUMI_PERSONALITIES[i % LUMI_PERSONALITIES.length];
+
+    if (!existingPref) {
+      await LumiCompanionPreference.create({
+        user: user._id,
+        personality: assignedPersonality,
+        randomExpressionsEnabled: currentLumi.randomExpressionsEnabled ?? true,
+        idleAnimationsEnabled: currentLumi.idleAnimationsEnabled ?? true,
+        reducedMotion: currentLumi.reducedMotion ?? Boolean(user.preferences?.reducedMotionGuide),
+        soundEnabled: currentLumi.soundEnabled ?? false,
+      });
+    }
+
     if (!currentLumi.personality) {
-      // Deterministic yet varied initial personality per existing account
-      const chosen = LUMI_PERSONALITIES[i % LUMI_PERSONALITIES.length];
       user.preferences = user.preferences || {};
       user.preferences.lumi = {
-        personality: chosen,
+        personality: assignedPersonality,
         randomExpressionsEnabled: currentLumi.randomExpressionsEnabled ?? true,
         idleAnimationsEnabled: currentLumi.idleAnimationsEnabled ?? true,
         reducedMotion: currentLumi.reducedMotion ?? false,
