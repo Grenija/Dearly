@@ -38,7 +38,7 @@ const DEFAULT_WIDGETS = [
   { id: 'watchlist', label: 'Watchlist', enabled: true },
   { id: 'milestones', label: 'Upcoming Milestones', enabled: true },
   { id: 'futureLetters', label: 'Future Letters', enabled: true },
-  { id: 'bucketList', label: 'Bucket List Progress', enabled: true },
+  { id: 'visionBoard', label: 'Vision Board', enabled: true },
   { id: 'dailyReflection', label: "Today's Reflection & Mood", enabled: true },
 ];
 
@@ -258,7 +258,7 @@ export default function DashboardPage() {
               <h3 className="font-serif text-xl text-cocoa flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-dusty" /> Currently Reading
               </h3>
-              <Link to="/app/books" className="text-xs text-dusty hover:underline">
+              <Link to="/app/life?tab=reading" className="text-xs text-dusty hover:underline">
                 All Books
               </Link>
             </div>
@@ -288,7 +288,7 @@ export default function DashboardPage() {
               <h3 className="font-serif text-xl text-cocoa flex items-center gap-2">
                 <Film className="w-4 h-4 text-dusty" /> Watchlist
               </h3>
-              <Link to="/app/media" className="text-xs text-dusty hover:underline">
+              <Link to="/app/life?tab=media" className="text-xs text-dusty hover:underline">
                 All Media
               </Link>
             </div>
@@ -316,7 +316,7 @@ export default function DashboardPage() {
               <h3 className="font-serif text-xl text-cocoa flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-dusty" /> Upcoming Milestones
               </h3>
-              <Link to="/app/milestones" className="text-xs text-dusty hover:underline">
+              <Link to="/app/life?tab=milestones" className="text-xs text-dusty hover:underline">
                 View all
               </Link>
             </div>
@@ -378,18 +378,17 @@ export default function DashboardPage() {
           </div>
         );
 
+      case 'visionBoard':
       case 'bucketList':
         return (
           <Link
             key={w.id}
-            to="/app/bucket-list"
+            to="/app/life?tab=vision-board"
             className="dearly-card p-5 flex items-center justify-between hover:bg-white transition"
           >
             <div>
-              <p className="text-xs uppercase tracking-widest text-dusty font-semibold">Bucket List Progress</p>
-              <p className="font-serif text-xl text-cocoa mt-1">
-                {data?.bucketStats?.completed || 0} of {data?.bucketStats?.total || 0} dreams achieved
-              </p>
+              <p className="text-xs uppercase tracking-widest text-dusty font-semibold">Vision Board</p>
+              <p className="font-serif text-xl text-cocoa mt-1">Dream boards, quotes &amp; visual inspiration</p>
             </div>
             <CheckSquare className="w-6 h-6 text-dusty" />
           </Link>
@@ -445,13 +444,13 @@ export default function DashboardPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-3 mt-6">
           <div className="flex flex-wrap gap-2.5">
-            <Link to="/app/diary?new=1" className="dearly-btn-primary">
+            <Link to="/app/memories?tab=journal&new=1" className="dearly-btn-primary">
               <PenLine className="w-4 h-4" /> New Diary Entry
             </Link>
-            <Link to="/app/gallery?upload=1" className="dearly-btn-soft">
+            <Link to="/app/memories?tab=gallery&upload=1" className="dearly-btn-soft">
               <ImageIcon className="w-4 h-4 text-dusty" /> Upload Photos
             </Link>
-            <Link to="/app/voice-notes?new=1" className="dearly-btn-soft">
+            <Link to="/app/memories?tab=voice&new=1" className="dearly-btn-soft">
               <Mic className="w-4 h-4 text-dusty" /> Voice Note
             </Link>
             <Link to="/app/time-capsule?new=1" className="dearly-btn-soft">
@@ -477,7 +476,7 @@ export default function DashboardPage() {
                 <h3 className="font-serif text-xl text-cocoa flex items-center gap-2">
                   <CalendarDays className="w-4 h-4 text-dusty" /> {format(now, 'MMMM yyyy')}
                 </h3>
-                <Link to="/app/calendar" className="text-xs text-dusty hover:underline">
+                <Link to="/app/collections?tab=calendar" className="text-xs text-dusty hover:underline">
                   Full Calendar
                 </Link>
               </div>
@@ -493,7 +492,7 @@ export default function DashboardPage() {
                 {monthDays.map((day) => (
                   <Link
                     key={day.toISOString()}
-                    to={`/app/calendar?date=${format(day, 'yyyy-MM-dd')}`}
+                    to={`/app/collections?tab=calendar&date=${format(day, 'yyyy-MM-dd')}`}
                     className={`py-1.5 rounded-full text-xs transition ${
                       isToday(day) ? 'bg-dusty text-cream font-semibold' : 'text-cocoa hover:bg-blush/50'
                     }`}
@@ -508,13 +507,13 @@ export default function DashboardPage() {
               <div className="dearly-card p-5 space-y-2.5 bg-gradient-to-br from-blush/35 to-cream">
                 <h3 className="font-serif text-xl text-cocoa">Quick Rediscovery</h3>
                 <div className="flex flex-col gap-2 text-xs">
-                  <Link to="/app/on-this-day" className="dearly-btn-soft justify-start">
+                  <Link to="/app/memories?tab=on-this-day" className="dearly-btn-soft justify-start">
                     <Sparkles className="w-3.5 h-3.5 text-dusty" /> On This Day
                   </Link>
                   <Link to="/app/time-machine" className="dearly-btn-soft justify-start">
                     <CalendarDays className="w-3.5 h-3.5 text-dusty" /> Dearly Time Machine
                   </Link>
-                  <Link to="/app/wrapped" className="dearly-btn-soft justify-start">
+                  <Link to="/app/collections?tab=wrapped" className="dearly-btn-soft justify-start">
                     <Heart className="w-3.5 h-3.5 text-dusty" /> Dearly Wrapped
                   </Link>
                 </div>

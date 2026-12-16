@@ -1,6 +1,7 @@
 const Milestone = require('../models/Milestone');
 const { AppError, asyncHandler } = require('../utils/errors');
 const { uploadBuffer, deleteMedia } = require('../services/storageService');
+const { resolveDefaultVisibility } = require('../utils/privacy');
 
 function computeNextOccurrence(milestone) {
   const now = new Date();
@@ -105,6 +106,7 @@ exports.createMilestone = asyncHandler(async (req, res) => {
     reminderEnabled: reminderEnabled === undefined ? true : reminderEnabled === true || reminderEnabled === 'true',
     isCompleted: completedBool,
     completedAt: completedBool ? new Date() : null,
+    visibility: resolveDefaultVisibility(req.user, req.body.visibility),
   });
 
   res.status(201).json({

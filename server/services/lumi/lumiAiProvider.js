@@ -58,6 +58,121 @@ function detectWorkflowIntent({ message = '', attachments = [], pendingAction = 
   };
 }
 
+function detectCasualChat({ message = '', personality = 'Sweetheart' }) {
+  const q = String(message || '').toLowerCase().trim().replace(/[!?.♡✨]+$/g, '').trim();
+
+  const GREET_REGEX = /^(hi+|hii+|hey+|heyy+|hello+|hiya|yo|good\s+(morning|afternoon|evening|night)|morning|afternoon|evening)$/i;
+  if (GREET_REGEX.test(q)) {
+    const greetings = {
+      Sweetheart: "Hiii! ♡ It's so lovely to see you. How are you feeling today?",
+      Playful: 'Hiii! ✨ So happy you popped by! How is your day treating you so far?',
+      Calm: 'Hello there. How is your day unfolding so far?',
+      Curious: 'Hey! Lovely to see you — anything interesting on your mind today?',
+      Elegant: 'Hello. It is lovely to see you today — how are you doing?',
+    };
+    return { answer: greetings[personality] || greetings.Sweetheart, expression: 'excited', contextTopic: 'casual_chat' };
+  }
+
+  if (/^(how are you|how r u|how're you|how are u|hru|how's it going|what's up|sup|wyd)$/i.test(q)) {
+    const replies = {
+      Sweetheart: "I'm feeling cozy and glad you're here ♡ How are you doing today?",
+      Playful: "Doing wonderfully! Mostly wondering what you're up to today — how are you?",
+      Calm: "I'm calm and right here with you. How has your day been feeling?",
+      Curious: "I'm doing well! More importantly, how are you feeling today and what's been keeping you busy?",
+      Elegant: 'Very well, thank you for asking. How has your day been so far?',
+    };
+    return { answer: replies[personality] || replies.Sweetheart, expression: 'happy', contextTopic: 'casual_chat' };
+  }
+
+  if (/\b(i'm bored|im bored|so bored|bored)\b/i.test(q)) {
+    const replies = {
+      Sweetheart: "Aww, I'm sorry today feels slow ♡ Want to chat for a bit, or maybe pull a random happy note from your day?",
+      Playful: "Ooh, boredom — my cue to keep you company! Tell me something random you've been thinking about lately ✨",
+      Calm: 'Quiet hours can feel long sometimes. Tell me what is on your mind, or we can just take it slow.',
+      Curious: "Slow day? What kind of mood are you in — wanting to reminisce, watch something cozy, or just talk?",
+      Elegant: 'A quiet afternoon, perhaps. Would you like to talk for a little while or explore something relaxing?',
+    };
+    return { answer: replies[personality] || replies.Sweetheart, expression: 'curious', contextTopic: 'casual_chat' };
+  }
+
+  if (/\b(bad day|rough day|sad today|feeling down|stressed|anxious|tired today|rough morning|hard day)\b/i.test(q)) {
+    const replies = {
+      Sweetheart: "I'm really sorry today has been heavy ♡ Do you want to talk about what happened, or just take a quiet breather together?",
+      Playful: "Sending you the gentlest squeeze — rough days are no fun. Want to vent a little, or distract yourself?",
+      Calm: 'Take a slow breath. Heavy days pass, and you do not have to carry everything at once. Want to share what is on your mind?',
+      Curious: "I'm sorry today felt tough. What weighed on you most today, if you feel like talking about it?",
+      Elegant: 'I am truly sorry today has been difficult. Take whatever time you need — I am listening if you wish to talk.',
+    };
+    return { answer: replies[personality] || replies.Sweetheart, expression: 'sad', contextTopic: 'casual_chat' };
+  }
+
+  if (/\b(happy today|great day|amazing day|good day|feeling good|excited today|feeling happy)\b/i.test(q)) {
+    const replies = {
+      Sweetheart: "Yay, hearing that makes me smile! ♡ What made today feel so good?",
+      Playful: 'Ooh yes!! I love hearing that ✨ What was the best part of your day?',
+      Calm: 'That sounds really peaceful and bright. What brought that good feeling today?',
+      Curious: "Ooh, I'm so glad! What happened today that sparked that happiness?",
+      Elegant: 'How wonderful to hear. What was the highlight of your day?',
+    };
+    return { answer: replies[personality] || replies.Sweetheart, expression: 'loving', contextTopic: 'casual_chat' };
+  }
+
+  if (/^(thank you|thanks|ty|tysm|thank u)$/i.test(q)) {
+    const replies = {
+      Sweetheart: "You're always welcome ♡ I'm right here whenever you need me.",
+      Playful: 'Anytime at all ✨ Always happy to help!',
+      Calm: "You're very welcome. Take care and let me know whenever you need anything.",
+      Curious: "Of course! Let me know what else crosses your mind anytime.",
+      Elegant: 'You are most welcome. Do let me know whenever I can assist.',
+    };
+    return { answer: replies[personality] || replies.Sweetheart, expression: 'loving', contextTopic: 'casual_chat' };
+  }
+
+  return null;
+}
+
+function isStepByStepDetailRequest(message = '') {
+  return /\b(step by step|steps|i don't understand|dont understand|where do i click|where to click|show me how|detailed instructions|walk me through|explain in detail|more detail|yes)\b/i.test(
+    String(message || '')
+  );
+}
+
+function buildConciseHowToParagraph({ message, answer, actions = [], tutorial = null }) {
+  const q = String(message || '').toLowerCase();
+  if (/create my first memory|add a memory|journal entry|write entry|diary/.test(q)) {
+    return 'You can start by opening My Memories and choosing Journal Entries or Memory Gallery. Give your moment a title and write whatever you want to remember — you can add photos, a mood, or tags too. When you are ready, save it and it will live safely in your archive. ♡';
+  }
+  if (/upload|photo|album|camera|gallery/.test(q)) {
+    return 'Open My Memories and switch to Memory Gallery, then click Upload Memory to pick photos or take a picture with your camera. You can add a caption, album, and tags, then save it to your gallery.';
+  }
+  if (/track books|reading|add a book/.test(q)) {
+    return 'Head to My Life and open Reading Tracker, then click Add Book to log your title, author, shelf status, and page progress whenever you read.';
+  }
+  if (/movie|series|watch/.test(q)) {
+    return 'Open My Life and choose Movies and Series Tracker to add titles to your watchlist, track seasons or episodes, and record ratings or favourite quotes.';
+  }
+  if (/theme|dark mode|light mode|colour|color/.test(q)) {
+    return 'Open your profile menu in the top-right corner and select Theme Settings to preview all 6 Light Themes and 6 Dark Themes, then click Save Theme to Account.';
+  }
+  if (tutorial?.steps?.length) {
+    const stepSummary = tutorial.steps
+      .slice(0, 3)
+      .map((s) => s.instruction.replace(/\.$/, ''))
+      .join(', then ');
+    return `${stepSummary}. Let me know if you want the full step-by-step instructions!`;
+  }
+  // Shorten multi-line answer into a natural first paragraph
+  return String(answer || '').replace(/\*\*/g, '').split('\n')[0];
+}
+
+function formatNumberedTutorialAnswer(tutorial) {
+  if (!tutorial) return '';
+  const numbered = tutorial.steps
+    .map((s, idx) => `${idx + 1}. **${s.title}:** ${s.instruction}`)
+    .join('\n');
+  return `Of course! Here are the exact steps for ${tutorial.title.replace(/!.*$/, '')}:\n\n${numbered}`;
+}
+
 function buildLumiSystemInstruction({ personality, currentPage, attachments = [], allowExternalMediaAnalysis = false }) {
   const meta = getPersonalityMeta(personality);
   const attNotice =
@@ -78,7 +193,8 @@ function buildLumiSystemInstruction({ personality, currentPage, attachments = []
     `ACTIVE PERSONALITY: ${meta.label}`,
     meta.systemDirective,
     'Personality controls your voice & tone only; choose context-sensitive expressions naturally.',
-    'SUPPORTED DESTINATIONS: Journal Entries (/app/memories?tab=journal), Photo and Video Memories (/app/memories?tab=gallery), Voice Memories (/app/memories?tab=voice), Memory Jar (/app/memories?tab=jar), My Collections (/app/collections), Vision Board (/app/life?tab=vision-board). NEVER reference Personal Memory Map.',
+    'CONVERSATION RULES: Respond naturally to casual greetings, feelings, and everyday conversation without forcing feature guides. Never claim to know what happened in the user\'s day — ask open questions instead. For simple how-to questions, reply FIRST in one concise conversational paragraph; provide numbered steps only if the user asks for step-by-step details or says they do not understand.',
+    'SUPPORTED DESTINATIONS: Journal Entries (/app/memories?tab=journal), Memory Gallery (/app/memories?tab=gallery), Voice Memories (/app/memories?tab=voice), Memory Jar (/app/memories?tab=jar), My Life (/app/life), My Collections (/app/collections: Yearbook, Wrapped, Calendar, Saved Favorites), Vision Board (/app/life?tab=vision-board). NEVER reference Personal Memory Map, Memory Timeline, Bucket List, or Little Things I Love as active tabs.',
     'If the user asks to save attached media or memories, gather only missing details and let the interactive confirmation preview confirm before anything writes to MongoDB.',
     `Current route (non-sensitive): ${currentPage || '/app'}`,
     attNotice,
@@ -237,7 +353,7 @@ async function generateLumiReply({
     };
   }
 
-  // Offline / unconfigured-provider path: honest, personality-voiced Dearly workflow + KB guidance
+  // Offline / unconfigured-provider path: honest, personality-voiced casual chat, Dearly guidance & workflows
   if (workflowIntent?.isSaveIntent) {
     const fileNoun =
       attachments.length > 1
@@ -265,17 +381,68 @@ async function generateLumiReply({
       answer: answerText,
       provider: 'dearly-local',
       actions: [
-        { label: 'Photo Memories', type: 'prepare_destination', target: 'memory_photo' },
+        { label: 'Memory Gallery', type: 'prepare_destination', target: 'memory_photo' },
         { label: 'Create New Album', type: 'prepare_destination', target: 'album_create' },
         { label: 'Journal Entry', type: 'prepare_destination', target: 'journal' },
         { label: 'Vision Board', type: 'prepare_destination', target: 'vision_board' },
         { label: 'Memory Jar', type: 'prepare_destination', target: 'memory_jar' },
       ],
-      suggestions: ['Create a new album', 'Save as a private journal entry'],
+      suggestions: ['Create a new album', 'Save as a journal entry'],
       tutorial: null,
       contextTopic: 'save_workflow',
       expression: 'curious',
       workflowIntent,
+    };
+  }
+
+  // 1. Casual greetings & emotional check-ins (no feature guide!)
+  const casual = detectCasualChat({ message, personality });
+  if (casual) {
+    return {
+      answer: casual.answer,
+      provider: 'dearly-local',
+      actions: [],
+      suggestions: [],
+      tutorial: null,
+      contextTopic: casual.contextTopic,
+      expression: casual.expression,
+      workflowIntent: null,
+    };
+  }
+
+  // 2. Check if user is asking for step-by-step instructions (including follow-up to prior how-to topic)
+  const wantsDetail = isStepByStepDetailRequest(message);
+  if (wantsDetail && kbMatch.tutorial) {
+    return {
+      answer: formatNumberedTutorialAnswer(kbMatch.tutorial),
+      provider: 'dearly-local',
+      actions: kbMatch.actions || [],
+      suggestions: kbMatch.suggestions || [],
+      tutorial: kbMatch.tutorial,
+      contextTopic: kbMatch.contextTopic || kbMatch.tutorial.id,
+      expression: 'focused',
+      workflowIntent: null,
+    };
+  }
+
+  // 3. Simple how-to questions: return a short conversational paragraph FIRST (no immediate tutorial card!)
+  const isHowToQuestion = /^(how do i|how can i|how to|where do i|show me how)/i.test(String(message || '').trim());
+  if (isHowToQuestion && kbMatch.contextTopic && !kbMatch.answer.includes("couldn't find")) {
+    const conciseText = buildConciseHowToParagraph({
+      message,
+      answer: kbMatch.answer,
+      actions: kbMatch.actions,
+      tutorial: kbMatch.tutorial,
+    });
+    return {
+      answer: styleWithPersonality(personality, conciseText, 'guidance'),
+      provider: 'dearly-local',
+      actions: kbMatch.actions || [],
+      suggestions: ['Show me step by step'],
+      tutorial: null,
+      contextTopic: kbMatch.tutorial?.id || kbMatch.contextTopic,
+      expression: 'calm',
+      workflowIntent: null,
     };
   }
 

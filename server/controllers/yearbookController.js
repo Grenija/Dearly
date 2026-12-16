@@ -9,6 +9,7 @@ const Notification = require('../models/Notification');
 const { AppError, asyncHandler } = require('../utils/errors');
 const { generateYearbookPdf } = require('../services/pdfService');
 const { uploadBuffer, deleteMedia } = require('../services/storageService');
+const { resolveDefaultVisibility } = require('../utils/privacy');
 
 exports.getYearbooks = asyncHandler(async (req, res) => {
   const yearbooks = await Yearbook.find({ owner: req.user._id }).sort({ year: -1, createdAt: -1 });
@@ -206,6 +207,7 @@ exports.generateYearbook = asyncHandler(async (req, res) => {
       `Thank you, ${year}, for everything you taught me. Here is to carrying this warmth forward.`,
     sections,
     generatedAt: now,
+    visibility: resolveDefaultVisibility(req.user, req.body.visibility),
   });
 
   await Notification.create({

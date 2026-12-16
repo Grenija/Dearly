@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import LumiAvatar from './LumiAvatar';
 import LumiChatWindow from './LumiChatWindow';
 import { playLumiChime, validateClientAttachment } from './lumiConstants';
+
+const PROACTIVE_CHECKINS = [
+  "Hey! ♡ How are you today? What's on your mind?",
+  'How was your day? Anything little you want to talk about?',
+  'Anything lovely happen today?',
+  'Have you made any new memories lately?',
+  'What are you looking forward to this week?',
+];
 
 export default function LumiCompanion({ onOpenOnboarding, openSignal = 0 }) {
   const { user } = useAuth();
@@ -41,7 +49,7 @@ export default function LumiCompanion({ onOpenOnboarding, openSignal = 0 }) {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [lastFailedPayload, setLastFailedPayload] = useState(null);
-  const [welcomeSkipped, setWelcomeSkipped] = useState(false);
+  const [proactiveGreeting, setProactiveGreeting] = useState("Hey! ♡ How are you today? What's on your mind?");
 
   const [interactionState, setInteractionState] = useState('idle');
   const [expression, setExpression] = useState('happy');
@@ -117,11 +125,20 @@ export default function LumiCompanion({ onOpenOnboarding, openSignal = 0 }) {
   }, [user]);
 
   useEffect(() => {
-    const introKey = `dearly_lumi_intro_${user?._id || 'user'}`;
-    if (localStorage.getItem(introKey) === '1') {
-      setWelcomeSkipped(true);
+    if (!open || messages.length > 0 || input.trim()) return;
+    const key = `dearly_lumi_checkin_${user?._id || 'user'}`;
+    const lastTs = Number(localStorage.getItem(key) || 0);
+    const now = Date.now();
+    // Occasional check-in at most once every 2 hours when opening an empty chat
+    if (lastTs > 0 && now - lastTs > 2 * 60 * 60 * 1000) {
+      const idx = 1 + Math.floor(Math.random() * (PROACTIVE_CHECKINS.length - 1));
+      setProactiveGreeting(PROACTIVE_CHECKINS[idx]);
+      localStorage.setItem(key, String(now));
+    } else if (!lastTs) {
+      setProactiveGreeting(PROACTIVE_CHECKINS[0]);
+      localStorage.setItem(key, String(now));
     }
-  }, [user?._id]);
+  }, [open, messages.length, input, user?._id]);
 
   // Fetch FAQ context, companion config & provider availability
   useEffect(() => {
@@ -185,11 +202,7 @@ export default function LumiCompanion({ onOpenOnboarding, openSignal = 0 }) {
     }
   }, [open, activeTab, loadConversations]);
 
-  const markIntroSeen = () => {
-    const key = `dearly_lumi_intro_${user?._id || 'user'}`;
-    localStorage.setItem(key, '1');
-    setWelcomeSkipped(true);
-  };
+  const markIntroSeen = () => {};
 
   const handlePrepareDestination = useCallback(
     async (destOverride, draftOverrides = {}) => {
@@ -547,16 +560,10 @@ export default function LumiCompanion({ onOpenOnboarding, openSignal = 0 }) {
     }
   };
 
-  const contextual = guideMeta.contextual;
-  const dismissedTips = guideMeta.onboarding?.dismissedTips || [];
-  const showContextTip = contextual && !dismissedTips.includes(contextual.tipKey);
-  const remainingOnboarding =
-    guideMeta.onboarding && !guideMeta.onboarding.dismissedPermanent
-      ? Math.max(0, (guideMeta.onboarding.totalCount || 7) - (guideMeta.onboarding.completedCount || 0))
-      : 0;
+  const showBadge = false;
 
   return (
-    <div className="fixed bottom-16 sm:bottom-5 right-3 sm:right-5 z-40 flex flex-col items-end">
+    <div className="fixed bottom-20 sm:bottom-5 right-3 sm:right-5 z-40 flex flex-col items-end">
       <AnimatePresence>
         {open && (
           <LumiChatWindow
@@ -580,10 +587,8 @@ export default function LumiCompanion({ onOpenOnboarding, openSignal = 0 }) {
             input={input}
             setInput={setInput}
             sending={sending}
-            welcomeSkipped={welcomeSkipped}
-            onSkipWelcome={markIntroSeen}
+            proactiveGreeting={proactiveGreeting}
             onOpenOnboarding={onOpenOnboarding}
-            onDismissTip={handleDismissTip}
             stagedAttachments={stagedAttachments}
             uploadingFiles={uploadingFiles}
             uploadProgress={uploadProgress}
@@ -634,21 +639,7 @@ export default function LumiCompanion({ onOpenOnboarding, openSignal = 0 }) {
         )}
       </AnimatePresence>
 
-      {/* Hover greeting */}
-      <AnimatePresence>
-        {!open && hovered && (
-          <motion.div
-            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="mb-2 max-w-[235px] rounded-2xl border border-roseSoft/60 bg-cream px-3 py-2 text-[11px] text-cocoa shadow-soft text-right pointer-events-none"
-          >
-            Hi! I&apos;m Lumi ({lumiConfig.personality}). Ready to explore or save memories?
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Floating Lumi Launcher */}
+      {/* Floating Lumi Avatar Only — clean circular trigger with no external text */}
       <button
         type="button"
         onMouseEnter={() => {
@@ -664,11 +655,11 @@ export default function LumiCompanion({ onOpenOnboarding, openSignal = 0 }) {
           setMinimized(false);
           if (!open) setTransientState('opening', 'excited', 1400);
         }}
-        className="relative inline-flex items-center gap-2 rounded-full bg-cream text-cocoa pl-2 pr-4 py-1.5 shadow-soft border border-roseSoft/75 hover:scale-[1.03] transition ring-2 ring-blush/60 min-h-[44px]"
-        aria-label="Open Lumi companion"
+        className="relative w-14 h-14 rounded-full bg-cream text-cocoa flex items-center justify-center shadow-soft border border-roseSoft/75 hover:scale-105 transition ring-2 ring-blush/60"
+        aria-label={open ? 'Close Lumi companion' : 'Open Lumi companion'}
       >
         <LumiAvatar
-          size={32}
+          size={46}
           interactionState={hovered ? 'greeting' : interactionState}
           expression={expression}
           personality={lumiConfig.personality}
@@ -676,11 +667,10 @@ export default function LumiCompanion({ onOpenOnboarding, openSignal = 0 }) {
           idleAnimationsEnabled={lumiConfig.idleAnimationsEnabled}
           randomExpressionsEnabled={lumiConfig.randomExpressionsEnabled}
         />
-        <span className="text-xs sm:text-sm font-medium">{open ? 'Lumi' : 'Ask Lumi'}</span>
-        {(remainingOnboarding > 0 || showContextTip) && !open && (
+        {showBadge && !open && (
           <span
-            className="w-2.5 h-2.5 rounded-full bg-rose-400 border border-cream animate-pulse"
-            title="New suggestion available"
+            className="absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-rose-400 border border-cream animate-pulse"
+            title="New message"
           />
         )}
       </button>

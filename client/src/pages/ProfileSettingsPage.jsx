@@ -8,7 +8,6 @@ import { useToast } from '../context/ToastContext';
 import { Modal } from '../components/UI';
 import { DEARLY_THEMES, applyThemeAttributes, resolveThemeAndMode } from '../utils/themes';
 import GoogleAuthButton from '../components/GoogleAuthButton';
-import { LumiCompanionSettings } from '../components/lumi';
 
 export default function ProfileSettingsPage() {
   const { user, updateUserState, refreshUser, logout } = useAuth();
@@ -23,6 +22,8 @@ export default function ProfileSettingsPage() {
     username: user?.username || '',
     bio: user?.bio || '',
     birthday: user?.birthday ? user.birthday.slice(0, 10) : '',
+    accountPrivacy: user?.accountPrivacy || 'public',
+    birthdayVisibility: user?.birthdayVisibility || 'only_me',
   });
   const [avatarFile, setAvatarFile] = useState(null);
 
@@ -44,8 +45,6 @@ export default function ProfileSettingsPage() {
     yearlyReadingGoal: user?.preferences?.yearlyReadingGoal || 12,
     monthlyReadingGoal: user?.preferences?.monthlyReadingGoal || 2,
     recycleBinRetentionDays: user?.preferences?.recycleBinRetentionDays || 30,
-    saveGuideHistory: user?.preferences?.saveGuideHistory ?? true,
-    reducedMotionGuide: user?.preferences?.reducedMotionGuide ?? false,
   });
 
   const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '' });
@@ -70,6 +69,8 @@ export default function ProfileSettingsPage() {
       fd.append('username', profileForm.username);
       fd.append('bio', profileForm.bio);
       fd.append('birthday', profileForm.birthday);
+      fd.append('accountPrivacy', profileForm.accountPrivacy);
+      fd.append('birthdayVisibility', profileForm.birthdayVisibility);
       fd.append('preferences', JSON.stringify(prefs));
       if (avatarFile) fd.append('avatar', avatarFile);
 
@@ -214,9 +215,9 @@ export default function ProfileSettingsPage() {
     <div className="space-y-8 max-w-5xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-serif text-3xl text-cocoa">Account Settings</h1>
+          <h1 className="font-serif text-3xl text-cocoa">Account Setting</h1>
           <p className="text-sm text-muted">
-            Manage your personal information, login &amp; security, privacy, appearance, and notification preferences.
+            Manage your personal information, login &amp; security, account discoverability, appearance, and notifications.
           </p>
         </div>
         <Link to={`/profile/${user?.username}`} className="dearly-btn-soft text-xs">
@@ -338,6 +339,43 @@ export default function ProfileSettingsPage() {
             />
           </div>
 
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div>
+              <label className="text-xs text-muted block mb-1">Account Discoverability</label>
+              <select
+                value={profileForm.accountPrivacy}
+                onChange={(e) => setProfileForm((f) => ({ ...f, accountPrivacy: e.target.value }))}
+                className="dearly-input"
+              >
+                <option value="public">Public Account</option>
+                <option value="private">Private Account</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs text-muted block mb-1">Birthday Visibility</label>
+              <select
+                value={profileForm.birthdayVisibility}
+                onChange={(e) => setProfileForm((f) => ({ ...f, birthdayVisibility: e.target.value }))}
+                className="dearly-input"
+              >
+                <option value="only_me">Only Me</option>
+                <option value="followers">Followers</option>
+                <option value="public">Public</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs text-muted block mb-1">Default New Memory Visibility</label>
+              <select
+                value={prefs.defaultVisibility}
+                onChange={(e) => setPrefs((p) => ({ ...p, defaultVisibility: e.target.value }))}
+                className="dearly-input"
+              >
+                <option value="private">Only Me</option>
+                <option value="public">Public</option>
+              </select>
+            </div>
+          </div>
+
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
               <label className="text-xs text-muted block mb-1">Birthday (optional)</label>
@@ -347,17 +385,6 @@ export default function ProfileSettingsPage() {
                 onChange={(e) => setProfileForm((f) => ({ ...f, birthday: e.target.value }))}
                 className="dearly-input"
               />
-            </div>
-            <div>
-              <label className="text-xs text-muted block mb-1">Default Memory Visibility</label>
-              <select
-                value={prefs.defaultVisibility}
-                onChange={(e) => setPrefs((p) => ({ ...p, defaultVisibility: e.target.value }))}
-                className="dearly-input"
-              >
-                <option value="private">Private</option>
-                <option value="public">Public</option>
-              </select>
             </div>
           </div>
 
@@ -452,8 +479,6 @@ export default function ProfileSettingsPage() {
               ['yearlyRecapAlerts', 'Yearly recap alerts'],
               ['readingGoalReminders', 'Reading goal reminders'],
               ['habitReminders', 'Self-care habit reminders'],
-              ['saveGuideHistory', 'Save Dearly Guide conversation history'],
-              ['reducedMotionGuide', 'Reduce Dearly Guide animations'],
             ].map(([key, label]) => (
               <label key={key} className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -468,21 +493,7 @@ export default function ProfileSettingsPage() {
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button type="submit" disabled={saving} className="dearly-btn-primary">
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Save className="w-4 h-4" /> Save Profile</>}
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await api.delete('/assistant/conversations');
-                  showToast('Dearly Guide conversation history cleared ♡');
-                } catch {
-                  showToast('Could not clear conversation history.', 'error');
-                }
-              }}
-              className="dearly-btn-secondary text-xs"
-            >
-              Clear Guide History
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Save className="w-4 h-4" /> Save Account Setting</>}
             </button>
           </div>
         </form>
@@ -661,8 +672,6 @@ export default function ProfileSettingsPage() {
               </>
             )}
           </div>
-
-          <LumiCompanionSettings />
 
           <div className="dearly-card p-6 space-y-3">
             <h2 className="font-serif text-xl text-cocoa">Privacy, Backups &amp; Account Management</h2>

@@ -1310,8 +1310,18 @@ exports.updateProfile = asyncHandler(async (req, res) => {
   if (location !== undefined) user.location = String(location).trim();
   if (websiteUrl !== undefined) user.websiteUrl = String(websiteUrl).trim();
   if (birthday !== undefined) user.birthday = birthday || null;
-  if (birthdayVisibility !== undefined) user.birthdayVisibility = birthdayVisibility;
-  if (accountPrivacy !== undefined) user.accountPrivacy = accountPrivacy;
+  if (birthdayVisibility !== undefined) {
+    if (!['only_me', 'followers', 'public'].includes(birthdayVisibility)) {
+      throw new AppError('Invalid birthday visibility option.', 400);
+    }
+    user.birthdayVisibility = birthdayVisibility;
+  }
+  if (accountPrivacy !== undefined) {
+    if (!['public', 'private'].includes(accountPrivacy)) {
+      throw new AppError('Invalid account privacy option.', 400);
+    }
+    user.accountPrivacy = accountPrivacy;
+  }
   if (timezone !== undefined) user.timezone = timezone;
   if (birthdayWish !== undefined) user.birthdayWish = birthdayWish;
   if (birthdayReflection !== undefined) user.birthdayReflection = birthdayReflection;

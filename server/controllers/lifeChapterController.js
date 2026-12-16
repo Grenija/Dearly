@@ -1,6 +1,7 @@
 const LifeChapter = require('../models/LifeChapter');
 const { AppError, asyncHandler } = require('../utils/errors');
 const { uploadBuffer, deleteMedia } = require('../services/storageService');
+const { resolveDefaultVisibility } = require('../utils/privacy');
 
 function parseList(value) {
   if (!value) return [];
@@ -94,6 +95,7 @@ exports.createChapter = asyncHandler(async (req, res) => {
     favoriteQuotes: parseList(favoriteQuotes),
     closingReflection: closingReflection || '',
     orderIndex: maxOrder ? maxOrder.orderIndex + 1 : 0,
+    visibility: resolveDefaultVisibility(req.user, req.body.visibility),
   });
 
   res.status(201).json({ success: true, chapter });

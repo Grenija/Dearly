@@ -1,6 +1,7 @@
 const MediaItem = require('../models/MediaItem');
 const { AppError, asyncHandler } = require('../utils/errors');
 const { uploadBuffer, deleteMedia } = require('../services/storageService');
+const { resolveDefaultVisibility } = require('../utils/privacy');
 
 function parseList(value) {
   if (!value) return [];
@@ -159,6 +160,7 @@ exports.createMediaItem = asyncHandler(async (req, res) => {
     notes: notes || '',
     dateWatched: dateWatched ? new Date(dateWatched) : status === 'Completed' ? new Date() : null,
     rewatchCount: Math.max(0, Number(rewatchCount) || 0),
+    visibility: resolveDefaultVisibility(req.user, req.body.visibility),
   });
 
   res.status(201).json({ success: true, item });

@@ -18,6 +18,8 @@ import { Modal } from '../components/UI';
 
 const ACCENT_PRESETS = ['#C98FA5', '#9A84C2', '#7B9B76', '#B58778', '#A86B74', '#7193B2'];
 
+const DEPRECATED_SECTION_TYPES = new Set(['timelines', 'bucketList', 'littleThings']);
+
 export default function CustomiseProfilePage() {
   const { user, updateUserState, refreshUser } = useAuth();
   const { showToast } = useToast();
@@ -39,8 +41,6 @@ export default function CustomiseProfilePage() {
       location: u.location || '',
       websiteUrl: u.websiteUrl || '',
       birthday: u.birthday ? u.birthday.slice(0, 10) : '',
-      birthdayVisibility: u.birthdayVisibility || 'only_me',
-      accountPrivacy: u.accountPrivacy || 'public',
       profileAccentColor: u.profileAccentColor || '#C98FA5',
       profileLayout: u.profileLayout || 'scrapbook',
       hiddenProfileFields: {
@@ -57,7 +57,9 @@ export default function CustomiseProfilePage() {
       },
       featuredMemory: u.featuredMemory || { itemType: 'memory', itemId: '', caption: '' },
     });
-    const sorted = [...(u.profileSections || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    const sorted = [...(u.profileSections || [])]
+      .filter((s) => !DEPRECATED_SECTION_TYPES.has(s.type))
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     setSections(sorted);
   };
 
@@ -197,16 +199,16 @@ export default function CustomiseProfilePage() {
               className="dearly-input"
             />
           </div>
-          <div>
-            <label className="text-xs text-muted block mb-1">Account Privacy</label>
-            <select
-              value={form.accountPrivacy}
-              onChange={(e) => setForm((f) => ({ ...f, accountPrivacy: e.target.value }))}
-              className="dearly-input"
-            >
-              <option value="public">Public Account (anyone can view public sections)</option>
-              <option value="private">Private Account (approved followers only)</option>
-            </select>
+          <div className="rounded-2xl border border-roseSoft/45 bg-cream px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs">
+            <div>
+              <p className="text-muted">Account Discoverability</p>
+              <p className="font-medium text-cocoa">
+                {user?.accountPrivacy === 'private' ? 'Private Account' : 'Public Account'}
+              </p>
+            </div>
+            <Link to="/app/settings" className="text-dusty font-medium hover:underline shrink-0">
+              Edit in Account Setting →
+            </Link>
           </div>
         </div>
 
@@ -225,7 +227,7 @@ export default function CustomiseProfilePage() {
           />
         </div>
 
-        <div className="grid sm:grid-cols-3 gap-3">
+        <div className="grid sm:grid-cols-2 gap-3">
           <div>
             <label className="text-xs text-muted block mb-1">Location (optional)</label>
             <input
@@ -245,18 +247,6 @@ export default function CustomiseProfilePage() {
               placeholder="https://..."
               className="dearly-input"
             />
-          </div>
-          <div>
-            <label className="text-xs text-muted block mb-1">Birthday Visibility (private by default)</label>
-            <select
-              value={form.birthdayVisibility}
-              onChange={(e) => setForm((f) => ({ ...f, birthdayVisibility: e.target.value }))}
-              className="dearly-input"
-            >
-              <option value="only_me">Only Me</option>
-              <option value="followers">Followers</option>
-              <option value="public">Public</option>
-            </select>
           </div>
         </div>
 
@@ -327,18 +317,27 @@ export default function CustomiseProfilePage() {
       <section className="dearly-card p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-serif text-xl text-cocoa">Scrapbook Sections (Drag & Drop to Reorder)</h2>
+            <h2 className="font-serif text-xl text-cocoa">Profile Section Visibility &amp; Order</h2>
             <p className="text-xs text-muted">
-              Hiding a section removes it from your profile without deleting any memories.
+              Hiding a section removes it from your profile without deleting any memories. Changing a section to Public also enables it automatically.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setResetOpen(true)}
-            className="dearly-btn-soft text-xs text-rose-600"
-          >
-            <RotateCcw className="w-3.5 h-3.5" /> Reset Layout
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSections((prev) => prev.map((s) => ({ ...s, enabled: true, visibility: 'public' })))}
+              className="dearly-btn-soft text-xs"
+            >
+              Set All Public
+            </button>
+            <button
+              type="button"
+              onClick={() => setResetOpen(true)}
+              className="dearly-btn-soft text-xs text-rose-600"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Reset Layout
+            </button>
+          </div>
         </div>
 
         <div className="space-y-3">
@@ -372,7 +371,13 @@ export default function CustomiseProfilePage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <select
                     value={section.visibility}
-                    onChange={(e) => updateSectionField(idx, { visibility: e.target.value })}
+                    onChange={(e) => {
+                      const nextVis = e.target.value;
+                      updateSectionField(idx, {
+                        visibility: nextVis,
+                        ...(nextVis === 'public' || nextVis === 'followers' ? { enabled: true } : {}),
+                      });
+                    }}
                     className="dearly-input py-1 px-3 text-xs w-auto"
                   >
                     <option value="public">Public</option>

@@ -1031,12 +1031,12 @@ test('Dearly Guide Interactive Explorer, Tutorials, Persistent History, Isolatio
   const unauthHist = await request(app).get('/api/assistant/conversations');
   assert.equal(unauthHist.status, 401);
 
-  // 2. FAQs endpoint exposes 4 Explorer categories, 15 tutorials, 7 FAQ categories, troubleshooting & 7 onboarding steps
+  // 2. FAQs endpoint exposes 5 Explorer categories, 15 tutorials, 7 FAQ categories, troubleshooting & 7 onboarding steps
   const metaRes = await request(app)
     .get('/api/assistant/faqs?page=/app/diary')
     .set('Authorization', `Bearer ${tokenA}`);
   assert.equal(metaRes.status, 200);
-  assert.equal(metaRes.body.explorerGroups.length, 4);
+  assert.equal(metaRes.body.explorerGroups.length, 5);
   assert.ok(metaRes.body.tutorials.length >= 15);
   assert.equal(metaRes.body.categories.length, 7);
   assert.ok(metaRes.body.troubleshooting.length >= 8);
@@ -1961,4 +1961,166 @@ test('Complete Lumi AI Rebuild: Personalities, Previews, Documents/Multi-File Co
     if (savedOpenAi === undefined) delete process.env.OPENAI_API_KEY;
     else process.env.OPENAI_API_KEY = savedOpenAi;
   }
+});
+
+test('Refinement Acceptance: Lumi Casual & Concise How-To, Camera Capture Upload, Public Profile Sections & Centralised Privacy', async () => {
+  const Book = require('../models/Book');
+  const Milestone = require('../models/Milestone');
+  const VisionBoard = require('../models/VisionBoard');
+
+  const tinyJpg = Buffer.from(
+    '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=',
+    'base64'
+  );
+
+  // 1. Casual conversation ("Hi", "I'm bored") returns warm companion reply without diagnostics or step walls
+  const hiRes = await request(app)
+    .post('/api/ai/chat')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ message: 'Hi', currentPage: '/app' });
+  assert.equal(hiRes.status, 200);
+  assert.equal(hiRes.body.tutorial || null, null);
+  assert.equal(/OPENAI_API_KEY|Journey progress/i.test(hiRes.body.answer), false);
+
+  const boredRes = await request(app)
+    .post('/api/ai/chat')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ conversationId: hiRes.body.conversationId, message: "I'm bored", currentPage: '/app' });
+  assert.equal(boredRes.status, 200);
+  assert.equal(boredRes.body.tutorial || null, null);
+
+  // 2. Concise-first how-to answer, expanding on follow-up step-by-step request
+  const howTo = await request(app)
+    .post('/api/ai/chat')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ message: 'How do I create a journal entry?', currentPage: '/app/memories' });
+  assert.equal(howTo.status, 200);
+  assert.equal(howTo.body.tutorial || null, null);
+  assert.equal(/\n\s*1\.\s/.test(howTo.body.answer), false);
+
+  const expandSteps = await request(app)
+    .post('/api/ai/chat')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ conversationId: howTo.body.conversationId, message: "I don't understand, show me step by step" });
+  assert.equal(expandSteps.status, 200);
+  assert.match(expandSteps.body.answer, /1\./);
+
+  // 3. Camera-capture upload (.jpg and mobile empty/generic MIME fallback) + empty capture rejection
+  const camJpg = await request(app)
+    .post('/api/memories')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .field('title', 'Camera Snap Morning')
+    .field('visibility', 'only_me')
+    .attach('files', tinyJpg, { filename: 'dearly-camera-12345.jpg', contentType: 'image/jpeg' });
+  assert.equal(camJpg.status, 201);
+  assert.equal(camJpg.body.memories[0].mediaType, 'photo');
+  const camId = camJpg.body.memories[0]._id;
+
+  const camOctet = await request(app)
+    .post('/api/memories')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .field('title', 'Mobile Camera Snap')
+    .attach('files', tinyJpg, { filename: 'IMG_camera.jpg', contentType: 'application/octet-stream' });
+  assert.equal(camOctet.status, 201);
+  assert.equal(camOctet.body.memories[0].mediaType, 'photo');
+
+  const emptyUpload = await request(app)
+    .post('/api/memories')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .attach('files', Buffer.alloc(0), { filename: 'empty-cam.jpg', contentType: 'image/jpeg' });
+  assert.equal(emptyUpload.status, 400);
+
+  // Another user cannot access only_me camera capture
+  const otherSnap = await request(app)
+    .get(`/api/privacy/item-view?itemType=memory&itemId=${camId}`)
+    .set('Authorization', `Bearer ${tokenB}`);
+  assert.equal(otherSnap.status, 403);
+
+  // 4. Centralised defaultVisibility in Account Setting applies to new creations without altering prior private records
+  const priorPrivateBook = await Book.create({
+    owner: (await User.findOne({ username: 'clara_test' }))._id,
+    title: 'Prior Secret Diary Book',
+    author: 'Anonymous',
+    visibility: 'only_me',
+  });
+
+  const prefRes = await request(app)
+    .put('/api/auth/profile')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({
+      accountPrivacy: 'public',
+      birthdayVisibility: 'public',
+      preferences: { defaultVisibility: 'public' },
+    });
+  assert.equal(prefRes.status, 200);
+  assert.equal(prefRes.body.user.preferences.defaultVisibility, 'public');
+
+  const newBook = await request(app)
+    .post('/api/books')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ title: 'Inherited Public Novel', author: 'Clara Poet' });
+  assert.equal(newBook.status, 201);
+  assert.equal(newBook.body.book.visibility, 'public');
+
+  const newMilestone = await request(app)
+    .post('/api/milestones')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ title: 'First Published Poem', eventDate: new Date().toISOString() });
+  assert.equal(newMilestone.status, 201);
+  assert.equal(newMilestone.body.milestone.visibility, 'public');
+
+  const newBoard = await request(app)
+    .post('/api/vision-boards')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ title: 'Autumn Inspiration', year: new Date().getFullYear(), visibility: 'public' });
+  assert.equal(newBoard.status, 201);
+
+  // Verify previously private book remained only_me
+  const reloadedPrior = await Book.findById(priorPrivateBook._id);
+  assert.equal(reloadedPrior.visibility, 'only_me');
+
+  // 5. Public profile displays ALL enabled Public sections cleanly (reading, milestones, visionBoard) while hiding private items
+  await Milestone.create({
+    owner: priorPrivateBook.owner,
+    title: 'Hidden Private Milestone',
+    eventDate: new Date(),
+    visibility: 'only_me',
+  });
+  await VisionBoard.create({
+    owner: priorPrivateBook.owner,
+    title: 'Secret Private Board',
+    year: new Date().getFullYear(),
+    visibility: 'only_me',
+  });
+
+  const saveSections = await request(app)
+    .put('/api/profiles/me/customise')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({
+      profileSections: [
+        { id: 'reading', type: 'reading', title: 'Reading Tracker', enabled: true, visibility: 'public', order: 0 },
+        { id: 'milestones', type: 'milestones', title: 'Milestones', enabled: true, visibility: 'public', order: 1 },
+        { id: 'visionBoard', type: 'visionBoard', title: 'Vision Board', enabled: true, visibility: 'public', order: 2 },
+      ],
+    });
+  assert.equal(saveSections.status, 200);
+
+  const anonProfile = await request(app).get('/api/profiles/clara_test');
+  assert.equal(anonProfile.status, 200);
+  assert.equal(anonProfile.body.sections.length, 3);
+  const readingSec = anonProfile.body.sections.find((s) => s.type === 'reading');
+  const milestoneSec = anonProfile.body.sections.find((s) => s.type === 'milestones');
+  const visionSec = anonProfile.body.sections.find((s) => s.type === 'visionBoard');
+  assert.ok(readingSec.items.some((b) => b.title === 'Inherited Public Novel'));
+  assert.equal(readingSec.items.some((b) => b.title === 'Prior Secret Diary Book'), false);
+  assert.ok(milestoneSec.items.some((m) => m.title === 'First Published Poem'));
+  assert.equal(milestoneSec.items.some((m) => m.title === 'Hidden Private Milestone'), false);
+  assert.ok(visionSec.items.some((v) => v.title === 'Autumn Inspiration'));
+  assert.equal(visionSec.items.some((v) => v.title === 'Secret Private Board'), false);
+
+  // Restore clara_test defaultVisibility to private cleanly
+  await request(app)
+    .put('/api/auth/profile')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .send({ preferences: { defaultVisibility: 'private' } });
 });

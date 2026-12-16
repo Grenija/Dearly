@@ -13,3 +13,4 @@ export { default as LumiCompanionSettings } from './LumiCompanionSettings';
 export { default as LumiActionConfirmation } from './LumiActionConfirmation';
 export { default as LumiUploadProgress } from './LumiUploadProgress';
 export { default as LumiErrorMessage } from './LumiErrorMessage';
+export { default as LumiSafeText } from './LumiSafeText';

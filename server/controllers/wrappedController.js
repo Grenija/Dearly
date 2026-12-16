@@ -29,8 +29,8 @@ async function buildWrappedSummary(userId, { year, month = null, excludePrivate 
   };
 
   if (excludePrivate) {
-    entryQuery.visibility = { $ne: 'private' };
-    memoryQuery.visibility = { $ne: 'private' };
+    entryQuery.visibility = { $nin: ['private', 'only_me', 'selected_people'] };
+    memoryQuery.visibility = { $nin: ['private', 'only_me', 'selected_people'] };
   }
 
   const [entries, memories, books, media, milestones, allEntryDates] = await Promise.all([

@@ -133,6 +133,59 @@ function renderSectionCardItem(type, item) {
           {item.description && <p className="text-xs text-muted line-clamp-2">{item.description}</p>}
         </Link>
       );
+    case 'milestones':
+      return (
+        <div key={item._id} className="rounded-2xl bg-cream border border-roseSoft/40 p-3.5 space-y-1">
+          {item.photoUrl && (
+            <img src={resolveMediaUrl(item.photoUrl)} alt={item.title} className="w-full h-36 object-cover rounded-xl mb-1.5" />
+          )}
+          <p className="font-serif text-sm text-cocoa">{item.title}</p>
+          <p className="text-[11px] text-dusty">
+            {item.category} {item.eventDate ? `· ${format(new Date(item.eventDate), 'MMM d, yyyy')}` : ''}
+          </p>
+          {item.description && <p className="text-xs text-muted line-clamp-2">{item.description}</p>}
+        </div>
+      );
+    case 'visionBoard':
+      return (
+        <div key={item._id} className="rounded-2xl bg-blush/25 border border-roseSoft/40 p-3.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-serif text-sm text-cocoa truncate">{item.title}</p>
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-cream text-dusty">{item.year}</span>
+          </div>
+          {Array.isArray(item.items) && item.items.length > 0 && (
+            <div className="grid grid-cols-2 gap-1.5">
+              {item.items.slice(0, 4).map((bi) =>
+                bi.imageUrl ? (
+                  <img key={bi.id} src={resolveMediaUrl(bi.imageUrl)} alt={bi.text || 'Vision'} className="w-full h-20 object-cover rounded-lg" />
+                ) : (
+                  <div key={bi.id} className="rounded-lg bg-cream/90 p-2 text-[11px] text-cocoa line-clamp-2">
+                    {bi.stickerIcon} {bi.text}
+                  </div>
+                )
+              )}
+            </div>
+          )}
+        </div>
+      );
+    case 'yearbooks':
+      return (
+        <div key={item._id} className="rounded-2xl bg-cream border border-roseSoft/40 p-3.5 space-y-1.5">
+          {item.coverUrl && (
+            <img src={resolveMediaUrl(item.coverUrl)} alt={item.title} className="w-full h-32 object-cover rounded-xl" />
+          )}
+          <p className="font-serif text-sm text-cocoa">{item.title}</p>
+          <p className="text-[11px] text-muted">{item.year} Digital Yearbook</p>
+        </div>
+      );
+    case 'voiceNotes':
+      return (
+        <div key={item._id} className="rounded-2xl bg-cream border border-roseSoft/40 p-3 space-y-1.5">
+          <p className="font-serif text-sm text-cocoa">{item.title}</p>
+          {item.audioUrl && <audio controls src={resolveMediaUrl(item.audioUrl)} className="w-full h-8" />}
+          {item.description && <p className="text-xs text-muted line-clamp-2">{item.description}</p>}
+        </div>
+      );
     default:
       return (
         <div key={item._id} className="rounded-2xl bg-cream border border-roseSoft/40 p-3 space-y-1">
@@ -267,7 +320,7 @@ export default function PublicProfilePage() {
           </Link>
           <div className="flex gap-2">
             <Link to="/app/settings" className="dearly-btn-soft py-1.5 px-3.5 text-xs">
-              Account Settings
+              Account Setting
             </Link>
             <Link to="/app/inbox" className="dearly-btn-soft py-1.5 px-3.5 text-xs">
               Inbox

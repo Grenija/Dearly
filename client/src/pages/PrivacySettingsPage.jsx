@@ -7,14 +7,13 @@ import { useToast } from '../context/ToastContext';
 import { LoadingState } from '../components/UI';
 
 export default function PrivacySettingsPage() {
-  const { refreshUser } = useAuth();
+  const { user } = useAuth();
   const { showToast } = useToast();
 
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [accountPrivacy, setAccountPrivacy] = useState('public');
-  const [birthdayVisibility, setBirthdayVisibility] = useState('only_me');
-  const [defaultVisibility, setDefaultVisibility] = useState('private');
+  const [accountPrivacy, setAccountPrivacy] = useState(user?.accountPrivacy || 'public');
+  const [birthdayVisibility, setBirthdayVisibility] = useState(user?.birthdayVisibility || 'only_me');
+  const [defaultVisibility, setDefaultVisibility] = useState(user?.preferences?.defaultVisibility || 'private');
   const [blockedUsers, setBlockedUsers] = useState([]);
   const [reports, setReports] = useState([]);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -39,24 +38,6 @@ export default function PrivacySettingsPage() {
   useEffect(() => {
     loadOverview();
   }, [loadOverview]);
-
-  const handleSave = async (e) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      await api.put('/privacy/account', {
-        accountPrivacy,
-        birthdayVisibility,
-        defaultVisibility,
-      });
-      await refreshUser();
-      showToast('Privacy & safety settings saved ♡');
-    } catch (err) {
-      showToast(err.response?.data?.message || 'Unable to save privacy settings.', 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const handleUnblock = async (userId) => {
     try {
@@ -91,71 +72,46 @@ export default function PrivacySettingsPage() {
         </p>
       </div>
 
-      <form onSubmit={handleSave} className="dearly-card p-6 space-y-5">
-        <h2 className="font-serif text-xl text-cocoa">Account Visibility</h2>
-
-        <div className="grid sm:grid-cols-2 gap-4">
-          <button
-            type="button"
-            onClick={() => setAccountPrivacy('public')}
-            className={`text-left rounded-2xl border p-4 space-y-1.5 transition ${
-              accountPrivacy === 'public' ? 'border-dusty bg-blush/35 ring-1 ring-dusty' : 'border-roseSoft/45 bg-cream'
-            }`}
-          >
-            <p className="font-medium text-sm text-cocoa flex items-center gap-1.5">
-              <Globe className="w-4 h-4 text-dusty" /> Public Account
-            </p>
-            <p className="text-xs text-muted">
-              Anyone can view your profile & items you explicitly set to Public. Private & Only Me items stay hidden.
-            </p>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setAccountPrivacy('private')}
-            className={`text-left rounded-2xl border p-4 space-y-1.5 transition ${
-              accountPrivacy === 'private' ? 'border-dusty bg-blush/35 ring-1 ring-dusty' : 'border-roseSoft/45 bg-cream'
-            }`}
-          >
-            <p className="font-medium text-sm text-cocoa flex items-center gap-1.5">
-              <Lock className="w-4 h-4 text-dusty" /> Private Account
-            </p>
-            <p className="text-xs text-muted">
-              Only approved followers can view your profile & shared sections. New followers require approval.
-            </p>
-          </button>
-        </div>
-
-        <div className="grid sm:grid-cols-2 gap-4">
+      <div className="dearly-card p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <label className="text-xs text-muted block mb-1">Birthday Visibility (private by default)</label>
-            <select
-              value={birthdayVisibility}
-              onChange={(e) => setBirthdayVisibility(e.target.value)}
-              className="dearly-input text-xs"
-            >
-              <option value="only_me">Only Me</option>
-              <option value="followers">Followers</option>
-              <option value="public">Public</option>
-            </select>
+            <h2 className="font-serif text-xl text-cocoa">Central Privacy Controls</h2>
+            <p className="text-xs text-muted">
+              Account discoverability and default memory visibility are managed in Account Setting; individual section visibility lives in Profile Setting.
+            </p>
           </div>
-          <div>
-            <label className="text-xs text-muted block mb-1">Default New Memory Visibility</label>
-            <select
-              value={defaultVisibility}
-              onChange={(e) => setDefaultVisibility(e.target.value)}
-              className="dearly-input text-xs"
-            >
-              <option value="private">Only Me</option>
-              <option value="public">Public</option>
-            </select>
+          <div className="flex flex-wrap gap-2">
+            <a href="/app/settings" className="dearly-btn-primary text-xs">
+              Open Account Setting
+            </a>
+            <a href="/app/profile/customise" className="dearly-btn-soft text-xs">
+              Open Profile Setting
+            </a>
           </div>
         </div>
 
-        <button type="submit" disabled={saving} className="dearly-btn-primary text-xs">
-          {saving ? 'Saving...' : 'Save Privacy Settings'}
-        </button>
-      </form>
+        <div className="grid sm:grid-cols-3 gap-3 text-xs">
+          <div className="rounded-2xl border border-roseSoft/45 bg-cream p-3.5">
+            <p className="text-muted">Account Discoverability</p>
+            <p className="font-medium text-cocoa mt-0.5 capitalize flex items-center gap-1.5">
+              {accountPrivacy === 'private' ? <Lock className="w-3.5 h-3.5 text-dusty" /> : <Globe className="w-3.5 h-3.5 text-dusty" />}
+              {accountPrivacy === 'private' ? 'Private Account' : 'Public Account'}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-roseSoft/45 bg-cream p-3.5">
+            <p className="text-muted">Birthday Visibility</p>
+            <p className="font-medium text-cocoa mt-0.5">
+              {birthdayVisibility === 'public' ? 'Public' : birthdayVisibility === 'followers' ? 'Followers' : 'Only Me'}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-roseSoft/45 bg-cream p-3.5">
+            <p className="text-muted">Default New Memory Visibility</p>
+            <p className="font-medium text-cocoa mt-0.5">
+              {defaultVisibility === 'public' ? 'Public' : 'Only Me'}
+            </p>
+          </div>
+        </div>
+      </div>
 
       {/* Blocked Users */}
       <section className="dearly-card p-6 space-y-3">

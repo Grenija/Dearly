@@ -2,6 +2,7 @@ const Memory = require('../models/Memory');
 const Album = require('../models/Album');
 const User = require('../models/User');
 const { AppError, asyncHandler } = require('../utils/errors');
+const { resolveDefaultVisibility } = require('../utils/privacy');
 const { uploadBuffer, detectMediaType, deleteMedia } = require('../services/storageService');
 
 async function resolveAllowedUsers(allowedUsernames, allowedUsers) {
@@ -124,7 +125,10 @@ exports.createMemories = asyncHandler(async (req, res) => {
   if (Array.isArray(req.files) && req.files.length > 0) {
     for (let i = 0; i < req.files.length; i += 1) {
       const file = req.files[i];
-      const detected = detectMediaType(file.mimetype);
+      if (!file.buffer || file.buffer.length === 0) {
+        throw new AppError('Captured or uploaded file appears empty. Please try again.', 400);
+      }
+      const detected = detectMediaType(file.mimetype, file.originalname);
       if (detected !== 'photo' && detected !== 'video') continue;
       const uploaded = await uploadBuffer(file, 'dearly/memories');
       const mem = await Memory.create({
@@ -148,7 +152,7 @@ exports.createMemories = asyncHandler(async (req, res) => {
         locationLng: locationLng ? Number(locationLng) : null,
         tags: parseTags(tags),
         isFavorite: isFavorite === true || isFavorite === 'true',
-        visibility: visibility || req.user.preferences?.defaultVisibility || 'private',
+        visibility: resolveDefaultVisibility(req.user, visibility, 'only_me'),
         allowedUsers: resolvedAllowed,
       });
       created.push(mem);
@@ -169,12 +173,16 @@ exports.createMemories = asyncHandler(async (req, res) => {
       locationLng: locationLng ? Number(locationLng) : null,
       tags: parseTags(tags),
       isFavorite: isFavorite === true || isFavorite === 'true',
-      visibility: visibility || 'private',
+      visibility: resolveDefaultVisibility(req.user, visibility, 'only_me'),
       allowedUsers: resolvedAllowed,
     });
     created.push(mem);
   } else {
     throw new AppError('Please upload at least one photograph or video.', 400);
+  }
+
+  if (created.length === 0) {
+    throw new AppError('No supported photo or video could be saved. Please use JPG, PNG, WebP, HEIC, or MP4.', 400);
   }
 
   res.status(201).json({

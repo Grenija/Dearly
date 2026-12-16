@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, FileText, RefreshCw, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { resolveMediaUrl } from '../../services/api';
 import LumiAvatar from './LumiAvatar';
+import LumiSafeText from './LumiSafeText';
 
 function formatTime(ts) {
   if (!ts) return '';
@@ -175,7 +176,7 @@ export default function LumiMessageBubble({
           </div>
         )}
 
-        <div className="whitespace-pre-line">{message.content}</div>
+        <LumiSafeText text={message.content} />
 
         {message.tutorial && (
           <TutorialCard tutorial={message.tutorial} onNavigate={onNavigate} />

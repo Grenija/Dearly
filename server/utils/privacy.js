@@ -181,8 +181,17 @@ function canViewProfileSection({ viewerId, ownerDoc, section, isFollower = false
   return false;
 }
 
+function resolveDefaultVisibility(user, explicitVisibility = undefined, privateValue = 'only_me') {
+  const valid = new Set(['only_me', 'private', 'followers', 'public', 'selected_people', 'unlisted']);
+  if (explicitVisibility && valid.has(explicitVisibility)) {
+    return explicitVisibility;
+  }
+  return user?.preferences?.defaultVisibility === 'public' ? 'public' : privateValue;
+}
+
 module.exports = {
   normalizeVisibility,
+  resolveDefaultVisibility,
   signUploadUrl,
   verifySignedUploadUrl,
   signMediaFieldsDeep,

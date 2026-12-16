@@ -428,7 +428,7 @@ export default function AppLayout() {
                       onClick={() => setProfileMenuOpen(false)}
                       className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-cocoa/85 hover:bg-blush/35"
                     >
-                      <Settings className="w-3.5 h-3.5 text-dusty" /> Account &amp; Companion Settings
+                      <Settings className="w-3.5 h-3.5 text-dusty" /> Account Setting
                     </Link>
                     <Link
                       to="/app/themes"

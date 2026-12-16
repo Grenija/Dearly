@@ -150,6 +150,7 @@ export default function DiaryPage() {
   const draftStorageKey = user?._id ? `dearly_offline_draft_${user._id}` : null;
   const [offlineDraftAvailable, setOfflineDraftAvailable] = useState(false);
 
+  const defaultEntryVisibility = user?.preferences?.defaultVisibility === 'public' ? 'public' : 'only_me';
   const [showReflections, setShowReflections] = useState(false);
   const [form, setForm] = useState({
     title: '',
@@ -162,13 +163,19 @@ export default function DiaryPage() {
     category: 'Daily Diary',
     weather: '',
     location: '',
-    visibility: 'private',
+    visibility: defaultEntryVisibility,
     allowedUsernames: '',
     isFavorite: false,
     isDraft: false,
     isPinLocked: false,
   });
   const [files, setFiles] = useState([]);
+
+  useEffect(() => {
+    if (!editingId && !editorOpen) {
+      setForm((f) => ({ ...f, visibility: defaultEntryVisibility }));
+    }
+  }, [defaultEntryVisibility, editingId, editorOpen]);
 
   useEffect(() => {
     if (draftStorageKey && localStorage.getItem(draftStorageKey)) {
@@ -278,7 +285,7 @@ export default function DiaryPage() {
       category: 'Daily Diary',
       weather: '',
       location: '',
-      visibility: 'private',
+      visibility: defaultEntryVisibility,
       allowedUsernames: '',
       isFavorite: false,
       isDraft: false,

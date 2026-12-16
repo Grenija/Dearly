@@ -2,6 +2,7 @@ const bcrypt = require('bcrypt');
 const JournalEntry = require('../models/JournalEntry');
 const User = require('../models/User');
 const { AppError, asyncHandler } = require('../utils/errors');
+const { resolveDefaultVisibility } = require('../utils/privacy');
 const { sanitizeRichHtml, htmlToPlainText } = require('../middleware/sanitize');
 const { uploadBuffer, detectMediaType, deleteMedia } = require('../services/storageService');
 
@@ -287,7 +288,7 @@ exports.createEntry = asyncHandler(async (req, res) => {
     isFavorite: isFavorite === true || isFavorite === 'true',
     isDraft: isDraft === true || isDraft === 'true',
     isPinLocked: pinLockBool,
-    visibility: visibility || req.user.preferences?.defaultVisibility || 'private',
+    visibility: resolveDefaultVisibility(req.user, visibility, 'only_me'),
     allowedUsers: resolvedAllowedUsers,
   });
 

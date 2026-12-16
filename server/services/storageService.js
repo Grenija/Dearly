@@ -22,9 +22,14 @@ function getExtensionFromMimetype(mimetype = '', originalName = '') {
 
   const map = {
     'image/jpeg': '.jpg',
+    'image/jpg': '.jpg',
+    'image/pjpeg': '.jpg',
     'image/png': '.png',
     'image/webp': '.webp',
     'image/gif': '.gif',
+    'image/heic': '.heic',
+    'image/heif': '.heif',
+    'image/avif': '.avif',
     'video/mp4': '.mp4',
     'video/webm': '.webm',
     'video/quicktime': '.mov',
@@ -40,22 +45,29 @@ function getExtensionFromMimetype(mimetype = '', originalName = '') {
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
   };
 
-  return map[mimetype] || '.bin';
+  return map[String(mimetype || '').toLowerCase()] || '.bin';
 }
 
-function detectMediaType(mimetype = '') {
-  if (mimetype.startsWith('image/')) return 'photo';
-  if (mimetype.startsWith('video/')) return 'video';
-  if (mimetype.startsWith('audio/')) return 'audio';
+function detectMediaType(mimetype = '', originalName = '') {
+  const normalized = String(mimetype || '').split(';')[0].trim().toLowerCase();
+  if (normalized.startsWith('image/')) return 'photo';
+  if (normalized.startsWith('video/')) return 'video';
+  if (normalized.startsWith('audio/')) return 'audio';
 
   if (
-    mimetype === 'application/pdf' ||
-    mimetype === 'text/plain' ||
-    mimetype.includes('wordprocessingml') ||
-    mimetype === 'application/msword'
+    normalized === 'application/pdf' ||
+    normalized === 'text/plain' ||
+    normalized.includes('wordprocessingml') ||
+    normalized === 'application/msword'
   ) {
     return 'document';
   }
+
+  const ext = path.extname(String(originalName || '')).toLowerCase();
+  if (['.jpg', '.jpeg', '.png', '.webp', '.gif', '.heic', '.heif', '.avif'].includes(ext)) return 'photo';
+  if (['.mp4', '.webm', '.mov'].includes(ext)) return 'video';
+  if (['.mp3', '.wav', '.ogg', '.m4a', '.aac'].includes(ext)) return 'audio';
+  if (['.pdf', '.txt', '.doc', '.docx'].includes(ext)) return 'document';
 
   return 'other';
 }
@@ -65,7 +77,7 @@ async function uploadBuffer(file, folder = 'dearly') {
     throw new Error('No file buffer provided for upload.');
   }
 
-  const mediaType = detectMediaType(file.mimetype);
+  const mediaType = detectMediaType(file.mimetype, file.originalname);
   const sizeBytes = file.size || file.buffer.length || 0;
 
   // Use Cloudinary for production uploads.

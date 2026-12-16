@@ -155,9 +155,6 @@ export default function ThemeSettingsPage() {
             <h2 className="font-serif text-2xl">Every little moment deserves a place to stay ♡</h2>
             <p className="text-xs opacity-80">{previewThemeObj.description}</p>
           </div>
-          <button type="button" onClick={handleSave} disabled={saving} className="dearly-btn-primary text-xs">
-            {saving ? 'Saving...' : 'Apply & Save'}
-          </button>
         </div>
       </div>
 

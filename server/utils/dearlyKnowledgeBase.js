@@ -44,17 +44,6 @@ const FEATURE_EXPLORER_GROUPS = [
         ],
       },
       {
-        id: 'timelines',
-        name: 'Memory Timeline',
-        route: '/app/memories?tab=timeline',
-        why: 'Tell a chronological story with photos, dates, locations, and optional unlisted/public sharing.',
-        summary: 'Curated chronological timelines with drag-and-drop ordering and private, unlisted, or public visibility.',
-        steps: [
-          'Open My Memories -> Memory Timeline.',
-          'Create a timeline and add dated moments with captions or photos.',
-        ],
-      },
-      {
         id: 'onThisDay',
         name: 'On This Day',
         route: '/app/memories?tab=on-this-day',
@@ -133,17 +122,9 @@ const FEATURE_EXPLORER_GROUPS = [
         steps: ['Open My Life -> Milestones and click "Add Milestone".'],
       },
       {
-        id: 'favorites',
-        name: 'Little Things I Love',
-        route: '/app/collections?tab=little-things',
-        why: 'Save the perfumes, cafés, flowers, quotes, and outfits that feel uniquely like you.',
-        summary: 'Scrapbook collection board of favourite places, scents, outfits, foods, and quotes.',
-        steps: ['Open My Life -> Little Things I Love and click "+ Add Favourite".'],
-      },
-      {
         id: 'soundtrack',
         name: 'Soundtrack of My Life',
-        route: '/app/collections?tab=soundtrack',
+        route: '/app/life?tab=soundtrack',
         why: 'Pair meaningful songs (Spotify or YouTube links) with life seasons and memories.',
         summary: 'Musical memory journal linking songs, artists, and playlists to dates and entries.',
         steps: ['Open My Life -> Soundtrack of My Life and add a song + Spotify/YouTube link.'],
@@ -156,25 +137,47 @@ const FEATURE_EXPLORER_GROUPS = [
         summary: 'Interactive collage board with custom paper backgrounds, quotes, images, and stickers.',
         steps: ['Open My Life -> Vision Board, create a board, and add quotes, goals, or images.'],
       },
-      {
-        id: 'bucketList',
-        name: 'Bucket List',
-        route: '/app/life?tab=bucket',
-        why: 'Track life dreams with progress sliders and move completed wishes into an achievements archive.',
-        summary: 'Goal & dream checklist with priority labels, photos, progress percentage, and reflections.',
-        steps: ['Open My Life -> Bucket List and click "+ Add Wish".'],
-      },
+    ],
+  },
+  {
+    category: 'My Collections',
+    description: 'Yearbooks, annual Wrapped recaps, Calendar, and Saved Favorites in one calm place.',
+    features: [
       {
         id: 'yearbooks',
         name: 'Digital Yearbook',
-        route: '/app/yearbooks',
+        route: '/app/collections?tab=yearbook',
         tutorialId: 'tutorial_yearbook',
         why: 'Turn an entire year of your journal highlights, photos, books, and milestones into a keepsake PDF.',
         summary: 'Annual digital yearbook builder with Scrapbook, Minimalist, and Vintage themes and PDF download.',
         steps: [
-          'Open My Life -> Digital Yearbook.',
+          'Open My Collections -> Yearbook.',
           'Click "Generate Yearbook", pick your year and theme, rearrange sections, and export PDF.',
         ],
+      },
+      {
+        id: 'wrapped',
+        name: 'Dearly Wrapped',
+        route: '/app/collections?tab=wrapped',
+        why: 'Celebrate your year and months with animated slides showing real stats from your memories.',
+        summary: 'Visual annual and monthly memory recap generated from your own entries, photos, books, and moods.',
+        steps: ['Open My Collections -> Wrapped and pick your year to view and celebrate your recap.'],
+      },
+      {
+        id: 'calendar',
+        name: 'Calendar',
+        route: '/app/collections?tab=calendar',
+        why: 'Browse your entries, photos, milestones, and unlocked letters arranged on a gentle monthly calendar.',
+        summary: 'Interactive memory calendar showing every dated moment at a glance.',
+        steps: ['Open My Collections -> Calendar and click any date to view or add memories.'],
+      },
+      {
+        id: 'savedFavorites',
+        name: 'Saved Favorites',
+        route: '/app/collections?tab=favorites',
+        why: 'Quickly revisit your starred journal entries and favourite Memory Gallery moments.',
+        summary: 'Curated view of everything you starred with a heart across Dearly.',
+        steps: ['Open My Collections -> Saved Favorites to browse your hearted memories.'],
       },
     ],
   },
@@ -257,11 +260,11 @@ const FEATURE_EXPLORER_GROUPS = [
       },
       {
         id: 'accountSettings',
-        name: 'Account Settings',
+        name: 'Account Setting',
         route: '/app/settings',
-        why: 'Update your name, username, optional bio, profile picture, password, Google linking, 2FA, and data export.',
-        summary: 'Central account, login security, notification preferences, and archive export page.',
-        steps: ['Click the small arrow beside your top-right profile name -> Account Settings.'],
+        why: 'Update your name, username, optional bio, profile picture, password, Google linking, default privacy, 2FA, and data export.',
+        summary: 'Central account, login security, privacy defaults, notification preferences, and archive export page.',
+        steps: ['Click the small arrow beside your top-right profile name -> Account Setting.'],
       },
       {
         id: 'privacySettings',
@@ -468,17 +471,17 @@ const GUIDE_TUTORIALS = [
     buttonLabel: 'Open Notifications',
     steps: [
       { title: 'View In-App Alerts', instruction: 'Click the bell icon at the top right or open Notifications from the account menu to mark read or delete alerts.', visualHint: 'Top-right Bell icon' },
-      { title: 'Customise Preferences', instruction: 'Visit Account Settings (/app/settings) to toggle email, milestone, birthday, capsule unlock, recap, reading, and habit reminders.', visualHint: 'Account Settings checkboxes' },
+      { title: 'Customise Preferences', instruction: 'Visit Account Setting (/app/settings) to toggle email, milestone, birthday, capsule unlock, recap, reading, and habit reminders.', visualHint: 'Account Setting checkboxes' },
     ],
   },
   {
     id: 'tutorial_yearbook',
     title: 'Creating & downloading a Digital Yearbook PDF',
     keywords: ['yearbook', 'digital yearbook', 'download my yearbook', 'export pdf'],
-    route: '/app/yearbooks',
+    route: '/app/collections?tab=yearbook',
     buttonLabel: 'Open Digital Yearbook',
     steps: [
-      { title: 'Open Digital Yearbook', instruction: 'Go to My Life -> Digital Yearbook.', visualHint: 'My Life -> Digital Yearbook' },
+      { title: 'Open Digital Yearbook', instruction: 'Go to My Collections -> Yearbook.', visualHint: 'My Collections -> Yearbook' },
       { title: 'Generate Your Year', instruction: 'Click "Generate Yearbook", pick the year, cover title, and theme (Scrapbook, Minimalist, or Vintage).', visualHint: 'Year & Theme selector' },
       { title: 'Customise & Export PDF', instruction: 'Edit chapters, reorder sections, preview pages, and click "Export PDF" to download.', visualHint: 'Button: "Export PDF"' },
     ],
@@ -491,29 +494,29 @@ const FAQ_CATEGORIES = [
     items: [
       {
         q: 'What is Dearly?',
-        a: 'Dearly ("Your life, beautifully remembered.") is a private digital memory archive and selective memory-sharing sanctuary combining a journal, photo/video gallery, reading & cinema trackers, Memory Jar, time capsules, digital yearbooks, customisable profiles, and friend letters.',
-        steps: ['Explore personal pages under My Memories and My Life.', 'Keep everything private by default or selectively share with friends.'],
+        a: 'Dearly ("Your life, beautifully remembered.") is a private digital memory archive and selective memory-sharing sanctuary combining a journal, Memory Gallery, reading & cinema trackers, Memory Jar, time capsules, digital yearbooks, Wrapped recaps, customisable profiles, and friend letters.',
+        steps: ['Explore personal pages under My Memories, My Life, and My Collections.', 'Keep everything private by default or selectively share with friends.'],
         actions: [{ label: 'Go to Home Dashboard', type: 'navigate', target: '/app' }],
         related: ['How do I navigate Dearly?', 'What should I do first?'],
       },
       {
         q: 'How do I create an account?',
-        a: 'New Dearly registrations use Google Sign-In (/register) so every new account starts with a verified Google identity. If you created an account earlier with an email/username and password, you can still sign in via the Login page (/login) and optionally link your Google Account inside Account Settings.',
-        steps: ['Open /register.', 'Click Continue with Google to create your Dearly sanctuary.', 'Existing legacy password members can sign in at /login and connect Google in Account Settings.'],
-        actions: [{ label: 'Account Settings', type: 'navigate', target: '/app/settings' }],
+        a: 'New Dearly registrations use Google Sign-In (/register) so every new account starts with a verified Google identity. If you created an account earlier with an email/username and password, you can still sign in via the Login page (/login) and optionally link your Google Account inside Account Setting.',
+        steps: ['Open /register.', 'Click Continue with Google to create your Dearly sanctuary.', 'Existing legacy password members can sign in at /login and connect Google in Account Setting.'],
+        actions: [{ label: 'Account Setting', type: 'navigate', target: '/app/settings' }],
         related: ['How do I navigate Dearly?', 'What should I do first?'],
       },
       {
         q: 'How do I link Google to an existing password account?',
-        a: 'Sign in with your existing email or username and password on /login, open Account Settings (/app/settings), enter your current password to verify ownership, and click Connect Google Account.',
-        steps: ['Sign in at /login using your existing credentials.', 'Open the top-right Settings menu -> Account Settings.', 'Under Connected Sign-In Methods, enter your current password and connect Google.'],
-        actions: [{ label: 'Open Account Settings', type: 'navigate', target: '/app/settings' }],
+        a: 'Sign in with your existing email or username and password on /login, open Account Setting (/app/settings), enter your current password to verify ownership, and click Connect Google Account.',
+        steps: ['Sign in at /login using your existing credentials.', 'Open the top-right Settings menu -> Account Setting.', 'Under Connected Sign-In Methods, enter your current password and connect Google.'],
+        actions: [{ label: 'Open Account Setting', type: 'navigate', target: '/app/settings' }],
         related: ['How do I create an account?', 'What should I do first?'],
       },
       {
         q: 'How do I navigate Dearly?',
-        a: 'Dearly is organised into 7 clean primary destinations: Home, My Memories (Journal, Gallery, Voice Memories, Memory Jar, On This Day, Timeline), My Life (Reading, Movies & Series, Chapters, Milestones, Bucket List, Vision Board), My Collections (Little Things, Soundtrack, Saved Favorites), Letters (Sent, Received, Future Me, Birthday, Open When, Capsules), Discover, and My Profile.',
-        steps: ['Pick any top navigation item on desktop or bottom nav/menu on mobile.', 'Switch sections inside each hub using the top tab bar.', 'Open your top-right utility controls for Search, Help Centre, Notifications, Account Settings, Themes, Privacy Settings, or Storage.'],
+        a: 'Dearly is organised into calm, clear destinations: Home, My Memories (Journal Entries, Memory Gallery, Voice Memories, Memory Jar, On This Day), My Life (Reading Tracker, Movies & Series, Life Chapters, Milestones, Soundtrack of My Life, Vision Board), My Collections (Yearbook, Wrapped, Calendar, Saved Favorites), Letters (Sent, Received, Future Me, Birthday, Open When, Capsules), Discover, and My Profile.',
+        steps: ['Pick any top navigation item on desktop or bottom nav/menu on mobile.', 'Switch sections inside each hub using the top tab bar.', 'Open your top-right utility controls for Search, Help Centre, Notifications, Account Setting, Themes, Privacy Settings, or Storage.'],
         actions: [{ label: 'Explore All Features', type: 'prompt', target: 'Explore Dearly Features' }],
         related: ['What should I do first?', 'Where can I find settings?'],
       },
@@ -564,19 +567,12 @@ const FAQ_CATEGORIES = [
         q: 'What is On This Day?',
         a: 'On This Day automatically pulls your journal entries, photographs, completed books, watched titles, milestones, and unlocked letters from this same month and day across earlier years.',
         steps: ['Open My Memories -> On This Day.', 'Compare years side by side or click any card to revisit the memory.'],
-        actions: [{ label: 'Open On This Day', type: 'navigate', target: '/app/on-this-day' }],
-        related: ['What is Memory Jar?', 'How do I use Memory Timeline?'],
-      },
-      {
-        q: 'How do I use Memory Timeline?',
-        a: 'Memory Timeline lets you assemble chronological photo/video chapters with date labels, location tags, drag-and-drop ordering, and private, unlisted, or public visibility.',
-        steps: ['Open My Memories -> Memory Timeline.', 'Create a timeline and add dated moments.', 'Share its unique link only if you choose public or unlisted visibility.'],
-        actions: [{ label: 'Open Memory Timeline', type: 'navigate', target: '/app/timelines' }],
-        related: ['What is Life Chapters?', 'How do I change the visibility of an individual memory?'],
+        actions: [{ label: 'Open On This Day', type: 'navigate', target: '/app/memories?tab=on-this-day' }],
+        related: ['What is Memory Jar?', 'How do I create a Digital Yearbook?'],
       },
       {
         q: 'Can I delete or restore memories?',
-        a: 'Yes! Deleted diary entries, photos, Memory Jar notes, milestones, and bucket list items first move softly into Storage & Trash, where you can restore or permanently delete them.',
+        a: 'Yes! Deleted diary entries, photos, Memory Jar notes, and milestones first move softly into Storage & Trash, where you can restore or permanently delete them.',
         steps: ['Click Delete on an item to send it to Trash.', 'Open Account Dropdown -> Storage & Trash (/app/storage).', 'Click Restore to bring it back, or Permanent Delete to free storage.'],
         actions: [{ label: 'Open Storage & Trash', type: 'navigate', target: '/app/storage' }],
         related: ['How do I create a journal entry?', 'Why is my photo upload failing?'],
@@ -611,22 +607,22 @@ const FAQ_CATEGORIES = [
         q: 'What is Life Chapters?',
         a: 'Life Chapters groups eras of your life (like "University Era" or "My 2026 Chapter") — uniting entries, albums, books, movies, milestones, and closing reflections into a timeline.',
         steps: ['Open My Life -> Life Chapters.', 'Click "New Chapter", choose start/end dates and cover photo, and link your memories.'],
-        actions: [{ label: 'Open Life Chapters', type: 'navigate', target: '/app/chapters' }],
-        related: ['How do I use Memory Timeline?', 'How do I create a Digital Yearbook?'],
+        actions: [{ label: 'Open Life Chapters', type: 'navigate', target: '/app/life?tab=chapters' }],
+        related: ['How do I create milestones?', 'How do I create a Digital Yearbook?'],
       },
       {
         q: 'How do I create a Vision Board?',
         a: 'Vision Board lets you build dreamy aesthetic boards per year using uploaded images, quotes, affirmations, personal goals, and stickers on soft paper backgrounds.',
         steps: ['Open My Life -> Vision Board.', 'Click "New Board", pick a canvas background, and add quotes, goals, or images.'],
-        actions: [{ label: 'Open Vision Board', type: 'navigate', target: '/app/vision-board' }],
-        related: ['How do I use Bucket List?', 'What is Little Things I Love?'],
+        actions: [{ label: 'Open Vision Board', type: 'navigate', target: '/app/life?tab=vision-board' }],
+        related: ['How do I create milestones?', 'How do I create a Digital Yearbook?'],
       },
       {
-        q: 'How do I use Bucket List?',
-        a: 'Bucket List tracks life wishes by category, priority ("Dreamy", "Soon", "Someday"), target date, progress bar, and archives completed goals with your reflection.',
-        steps: ['Open My Life -> Bucket List.', 'Add goals, update progress as you go, and celebrate completed wishes in your achievements archive.'],
-        actions: [{ label: 'Open Bucket List', type: 'navigate', target: '/app/bucket-list' }],
-        related: ['How do I create a Vision Board?', 'How do I create milestones?'],
+        q: 'How do I create a Digital Yearbook?',
+        a: 'Digital Yearbook lets you gather a full year of journal highlights, photos, books read, films watched, and milestones into an editable PDF.',
+        tutorialId: 'tutorial_yearbook',
+        actions: [{ label: 'Open Yearbook', type: 'navigate', target: '/app/collections?tab=yearbook' }],
+        related: ['What is Life Chapters?', 'How do I view Dearly Wrapped?'],
       },
     ],
   },
@@ -717,16 +713,16 @@ const FAQ_CATEGORIES = [
       },
       {
         q: 'How do I change my password?',
-        a: 'Update your password (or link a password if you joined via Google) under Account Settings -> Login & Security.',
-        steps: ['Open Account Dropdown -> Account Settings (/app/settings).', 'In "Change Password", enter your current password and a strong new password (8+ chars with letters & numbers), then click Update Password.'],
-        actions: [{ label: 'Open Account Settings', type: 'navigate', target: '/app/settings' }],
+        a: 'Update your password (or link a password if you joined via Google) under Account Setting -> Login & Security.',
+        steps: ['Open Account Dropdown -> Account Setting (/app/settings).', 'In "Change Password", enter your current password and a strong new password (8+ chars with letters & numbers), then click Update Password.'],
+        actions: [{ label: 'Open Account Setting', type: 'navigate', target: '/app/settings' }],
         related: ['How do I connect my Google Account?', 'Why can\'t I log in?'],
       },
       {
         q: 'How do I delete my account?',
-        a: 'Export your memories if desired, then permanently delete your account from Account Settings -> Account Management.',
-        steps: ['Open Account Settings (/app/settings).', 'Optionally click "Export Personal Data (JSON)" first.', 'Click "Delete Account" and confirm inside the dialog. (Deactivation without deletion is not currently separate — you can switch your account to Private instead if you only want a quiet break!)'],
-        actions: [{ label: 'Open Account Settings', type: 'navigate', target: '/app/settings' }],
+        a: 'Export your memories if desired, then permanently delete your account from Account Setting -> Account Management.',
+        steps: ['Open Account Setting (/app/settings).', 'Optionally click "Export Personal Data (JSON)" first.', 'Click "Delete Account" and confirm inside the dialog. (Deactivation without deletion is not currently separate — you can switch your account to Private instead if you only want a quiet break!)'],
+        actions: [{ label: 'Open Account Setting', type: 'navigate', target: '/app/settings' }],
         related: ['How do I make my account private?', 'How do I change my password?'],
       },
     ],
@@ -764,9 +760,9 @@ const FAQ_CATEGORIES = [
       },
       {
         q: 'How do I change my profile picture?',
-        a: 'Upload or update your profile photo in Account Settings by clicking the small camera button on your avatar and saving changes.',
-        steps: ['Open Account Dropdown -> Account Settings (/app/settings).', 'Click the camera icon on your profile picture to choose an image.', 'Click "Save Profile" at the bottom of the form.'],
-        actions: [{ label: 'Open Account Settings', type: 'navigate', target: '/app/settings' }],
+        a: 'Upload or update your profile photo in Account Setting by clicking the small camera button on your avatar and saving changes.',
+        steps: ['Open Account Dropdown -> Account Setting (/app/settings).', 'Click the camera icon on your profile picture to choose an image.', 'Click "Save Profile" at the bottom of the form.'],
+        actions: [{ label: 'Open Account Setting', type: 'navigate', target: '/app/settings' }],
         related: ['How do I customise my profile?', 'Profile changes not saving?'],
       },
     ],
@@ -783,9 +779,9 @@ const FAQ_CATEGORIES = [
       },
       {
         q: 'Why is my photo upload failing?',
-        a: 'Photos must be JPG, PNG, WEBP, or GIF up to 10MB (videos up to 50MB). Check your file size, format, and internet connection.',
+        a: 'Photos support JPG, PNG, WebP, GIF, and mobile camera HEIC/HEIF captures up to 50MB in Memory Gallery (plus live camera capture via "Take Photo"). Check file size and your internet connection.',
         troubleshootingId: 'ts_upload',
-        actions: [{ label: 'Open Memory Gallery', type: 'navigate', target: '/app/gallery' }],
+        actions: [{ label: 'Open Memory Gallery', type: 'navigate', target: '/app/memories?tab=gallery' }],
         related: ['Why is a page not loading?', 'Why am I not receiving a verification email?'],
       },
       {
@@ -797,7 +793,7 @@ const FAQ_CATEGORIES = [
       },
       {
         q: 'Why are notifications not appearing?',
-        a: 'Check your notification toggles in Account Settings and remember that duplicate alerts are suppressed and blocked users never trigger notifications.',
+        a: 'Check your notification toggles in Account Setting and remember that duplicate alerts are suppressed and blocked users never trigger notifications.',
         troubleshootingId: 'ts_notifications',
         actions: [{ label: 'Open Notifications', type: 'navigate', target: '/app/notifications' }],
         related: ['How do I manage notifications?', 'Why is a page not loading?'],
@@ -832,7 +828,7 @@ const TROUBLESHOOTING_FLOWS = [
     keywords: ['forgot my password', 'forgot password', 'reset password', 'password reset email'],
     steps: [
       'Check Spam/Junk folders for "Dearly — Reset your password ♡".',
-      'Confirm you used your verified account email address on /forgot-password (Google-only accounts without a password should sign in with Google first, then link a password in Account Settings).',
+      'Confirm you used your verified account email address on /forgot-password (Google-only accounts without a password should sign in with Google first, then link a password in Account Setting).',
       'Links expire after 1 hour — request a fresh reset link if needed.',
     ],
     actions: [
@@ -847,7 +843,7 @@ const TROUBLESHOOTING_FLOWS = [
     steps: [
       'Ensure you completed email verification first — unverified accounts cannot sign in.',
       'Try signing in with your @username or verified email.',
-      'If you originally registered with Google, click "Continue with Google" (unless you already linked a password in Account Settings).',
+      'If you originally registered with Google, click "Continue with Google" (unless you already linked a password in Account Setting).',
       'Use "Forgot password?" if your password might have changed.',
     ],
     actions: [{ label: 'Account Security', type: 'navigate', target: '/app/settings' }],
@@ -857,13 +853,13 @@ const TROUBLESHOOTING_FLOWS = [
     title: 'Photo or video upload failed / not showing',
     keywords: ["can't upload", 'upload fail', 'not showing', 'uploaded a photo', 'image failed', 'video fail'],
     steps: [
-      'Confirm the format is supported: JPG, PNG, WEBP, or GIF for photos; MP4, WEBM, or MOV for videos.',
-      'Check file size limits: 10MB max per photo and 50MB max for videos.',
+      'Confirm the format is supported: JPG, PNG, WebP, GIF, or HEIC/HEIF camera photos; MP4, WEBM, or MOV for videos.',
+      'Check file size limits (up to 50MB in Memory Gallery) and use "Take Photo" inside Memory Gallery for direct camera snaps.',
       'Check your internet connection and verify Storage & Trash (/app/storage) hasn’t hit your storage quota.',
       'After uploading, refresh Memory Gallery or check your active Album/Date filters — filters hide non-matching items!',
     ],
     actions: [
-      { label: 'Open Memory Gallery', type: 'navigate', target: '/app/gallery' },
+      { label: 'Open Memory Gallery', type: 'navigate', target: '/app/memories?tab=gallery' },
       { label: 'Check Storage Quota', type: 'navigate', target: '/app/storage' },
     ],
   },
@@ -878,7 +874,7 @@ const TROUBLESHOOTING_FLOWS = [
     ],
     actions: [
       { label: 'Open Customise Profile', type: 'navigate', target: '/app/profile/customise' },
-      { label: 'Open Account Settings', type: 'navigate', target: '/app/settings' },
+      { label: 'Open Account Setting', type: 'navigate', target: '/app/settings' },
     ],
   },
   {
@@ -886,13 +882,13 @@ const TROUBLESHOOTING_FLOWS = [
     title: 'Notifications not appearing',
     keywords: ['notifications not appearing', 'no notifications', 'missing notification'],
     steps: [
-      'Open Account Settings (/app/settings) and check that Notification toggles (Email, Milestone, Birthday, Capsule Unlocks) are checked.',
+      'Open Account Setting (/app/settings) and check that Notification toggles (Email, Milestone, Birthday, Capsule Unlocks) are checked.',
       'Make sure the user who interacted isn’t on your Blocked Accounts list.',
       'Click the bell icon at the top right to refresh your latest alerts.',
     ],
     actions: [
       { label: 'Open Notifications', type: 'navigate', target: '/app/notifications' },
-      { label: 'Account Settings', type: 'navigate', target: '/app/settings' },
+      { label: 'Account Setting', type: 'navigate', target: '/app/settings' },
     ],
   },
   {
@@ -941,12 +937,12 @@ const SUGGESTED_STARTER_PROMPTS = [
 ];
 
 const ONBOARDING_STEPS = [
-  { id: 'avatar', label: 'Add a profile picture', to: '/app/settings', desc: 'Optional — upload an avatar in Account Settings.' },
+  { id: 'avatar', label: 'Add a profile picture', to: '/app/settings', desc: 'Optional — upload an avatar in Account Setting.' },
   { id: 'bio', label: 'Write a short introduction in your bio', to: '/app/settings', desc: 'Optional — share a few words about yourself.' },
   { id: 'theme', label: 'Choose your favourite theme', to: '/app/themes', desc: 'Preview 6 Light & 6 Dark palettes.' },
   { id: 'journal', label: 'Create your first journal entry', to: '/app/memories?tab=journal', desc: 'Capture today in My Memories -> Journal Entries.' },
-  { id: 'memory', label: 'Upload your first memory', to: '/app/memories?tab=gallery', desc: 'Save a Polaroid photo or video.' },
-  { id: 'personal', label: 'Explore My Life & Vision Board', to: '/app/life?tab=reading', desc: 'Check out Reading Tracker, Chapters, Milestones & Vision Board.' },
+  { id: 'memory', label: 'Upload your first memory', to: '/app/memories?tab=gallery', desc: 'Save or snap a photo or video in Memory Gallery.' },
+  { id: 'personal', label: 'Explore My Life & Vision Board', to: '/app/life?tab=reading', desc: 'Check out Reading Tracker, Chapters, Milestones, Soundtrack & Vision Board.' },
   { id: 'discover', label: 'Discover other Dearly users', to: '/app/discover', desc: 'Search friends or browse public memories.' },
 ];
 
@@ -962,15 +958,15 @@ const PAGE_TIPS_MAP = [
     match: '/app/life',
     tipKey: 'tip_life',
     title: 'My Life Tip',
-    text: 'Track reading progress, cinema, chapters, milestones, Bucket List wishes, and multi-board Vision Boards right here.',
+    text: 'Track reading progress, cinema, life chapters, milestones, Soundtrack of My Life, and multi-board Vision Boards right here.',
     suggestedPrompt: 'How do I track books?',
   },
   {
     match: '/app/collections',
     tipKey: 'tip_collections',
     title: 'My Collections Tip',
-    text: 'Gather Little Things I Love, Soundtrack of My Life playlists, and Saved Favorites together in one cosy place.',
-    suggestedPrompt: 'What is Little Things I Love?',
+    text: 'Browse your Digital Yearbook, Dearly Wrapped recaps, Calendar, and Saved Favorites all in one calm place.',
+    suggestedPrompt: 'How do I create a Digital Yearbook?',
   },
   {
     match: '/app/letters',
@@ -1024,8 +1020,8 @@ const PAGE_TIPS_MAP = [
   {
     match: '/app/settings',
     tipKey: 'tip_settings',
-    title: 'Account Settings Tip',
-    text: 'Manage your password, connected Google Account, notifications, and archive backups right here.',
+    title: 'Account Setting Tip',
+    text: 'Manage your password, connected Google Account, privacy defaults, notifications, and archive backups right here.',
     suggestedPrompt: 'How do I change my password?',
   },
   {
@@ -1148,8 +1144,13 @@ function answerFromKnowledgeBase(question = '', { currentPage = '', lastTopic = 
     };
   }
 
-  // Guardrail 2: Conversational follow-up ("yes", "show me how", "yes please")
-  if (/^(yes|yeah|yep|sure|please|ok|okay|show me how|tell me more|how)[!.\s]*$/i.test(q) && lastTopic) {
+  // Guardrail 2: Conversational follow-up ("yes", "show me how", "step by step", "i don't understand")
+  if (
+    lastTopic &&
+    (/(^(yes|yeah|yep|sure|please|ok|okay|show me how|tell me more|how)[!.\s]*$)|\b(step by step|step-by-step|steps|i don't understand|dont understand|where do i click|where to click|walk me through|detailed instructions|explain in detail|more detail|show me steps)\b/i.test(
+      q
+    ))
+  ) {
     if (lastTopic === 'privacy_followup' || lastTopic === 'privacy') {
       const tut = findTutorialById('tutorial_privacy');
       return {
@@ -1176,8 +1177,8 @@ function answerFromKnowledgeBase(question = '', { currentPage = '', lastTopic = 
   if (q.includes('change my email') || q.includes('update email') || q.includes('change email')) {
     return {
       answer:
-        "Changing your primary email address self-service is **not currently available** once an account is created.\n\nIf you want to switch to a different email:\n1. Open **Account Settings** and click **Export Personal Data (JSON)** to back up all memories.\n2. Register a new verified account with your new email address.",
-      actions: [{ label: 'Open Account Settings', type: 'navigate', target: '/app/settings' }],
+        "Changing your primary email address self-service is **not currently available** once an account is created.\n\nIf you want to switch to a different email:\n1. Open **Account Setting** and click **Export Personal Data (JSON)** to back up all memories.\n2. Register a new verified account with your new email address.",
+      actions: [{ label: 'Open Account Setting', type: 'navigate', target: '/app/settings' }],
       suggestions: ['How do I connect my Google Account?', 'How do I delete my account?'],
       tutorial: null,
       contextTopic: 'account',
@@ -1187,10 +1188,10 @@ function answerFromKnowledgeBase(question = '', { currentPage = '', lastTopic = 
   if (q.includes('deactivate my account') || q.includes('deactivate account')) {
     return {
       answer:
-        "A separate temporary *Deactivate Account* switch is not currently available — however, you can immediately hide your public presence by switching to a **Private Account** in Privacy Settings, or permanently delete your account inside Account Settings.",
+        "A separate temporary *Deactivate Account* switch is not currently available — however, you can immediately hide your public presence by switching to a **Private Account** in Account Setting or Privacy Settings, or permanently delete your account inside Account Setting.",
       actions: [
         { label: 'Privacy Settings', type: 'navigate', target: '/app/privacy-settings' },
-        { label: 'Account Settings', type: 'navigate', target: '/app/settings' },
+        { label: 'Account Setting', type: 'navigate', target: '/app/settings' },
       ],
       suggestions: ['How do I make my account private?', 'How do I delete my account?'],
       tutorial: null,
@@ -1244,7 +1245,7 @@ function answerFromKnowledgeBase(question = '', { currentPage = '', lastTopic = 
   if (q === 'help me get started' || q === 'explore dearly features' || q === 'show me what i can do' || q.includes('what can i do') || q.includes('what is dearly')) {
     return {
       answer:
-        "Welcome to Dearly! ♡ Here is how everything is organised into 7 calm sections:\n1. **My Memories:** Journal Entries, Photo & Video Gallery, Voice Memories, Memory Jar, On This Day & Memory Timeline.\n2. **My Life:** Reading Tracker, Movies & Series, Life Chapters, Milestones, Bucket List & Vision Board.\n3. **My Collections & Letters:** Little Things I Love, Soundtrack of My Life, Saved Favorites, Letters, Open When & Memory Capsules.\n4. **Discover & Profile:** Browse public memories, connect with friends, and personalise Lumi or your privacy.\n\nYou can also attach a photo, video, or audio note right here in Lumi chat and preview before saving!",
+        "Welcome to Dearly! ♡ Here is how everything is organised into calm spaces:\n1. **My Memories:** Journal Entries, Memory Gallery, Voice Memories, Memory Jar & On This Day.\n2. **My Life:** Reading Tracker, Movies & Series, Life Chapters, Milestones, Soundtrack of My Life & Vision Board.\n3. **My Collections:** Yearbook, Wrapped, Calendar & Saved Favorites.\n4. **Letters, Discover & Profile:** Future Self / Time Capsule, Open When, Friend Letters, Public Discover, Customise Profile & Account Setting.\n\nYou can also attach a photo, video, or audio note right here in Lumi chat and preview before saving!",
       actions: [
         { label: 'Open My Memories', type: 'navigate', target: '/app/memories?tab=journal' },
         { label: 'Open My Life & Vision Board', type: 'navigate', target: '/app/life?tab=vision-board' },

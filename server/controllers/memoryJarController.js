@@ -1,6 +1,7 @@
 const MemoryJar = require('../models/MemoryJar');
 const { AppError, asyncHandler } = require('../utils/errors');
 const { uploadBuffer, deleteMedia } = require('../services/storageService');
+const { resolveDefaultVisibility } = require('../utils/privacy');
 
 function parseTags(value) {
   if (!value) return [];
@@ -84,6 +85,7 @@ exports.createJarNote = asyncHandler(async (req, res) => {
     photoUrl,
     photoPublicId,
     paperColor: paperColor || colors[Math.floor(Math.random() * colors.length)],
+    visibility: resolveDefaultVisibility(req.user, req.body.visibility),
   });
 
   res.status(201).json({ success: true, note: doc });

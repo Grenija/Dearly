@@ -27,13 +27,10 @@ import MyLifePage from './pages/MyLifePage';
 import MyCollectionsPage from './pages/MyCollectionsPage';
 import LettersHubPage from './pages/LettersHubPage';
 import RecapsPage from './pages/RecapsPage';
-import YearbooksPage from './pages/YearbooksPage';
-import CalendarPage from './pages/CalendarPage';
 import NotificationsPage from './pages/NotificationsPage';
 import ProfileSettingsPage from './pages/ProfileSettingsPage';
 import SearchPage from './pages/SearchPage';
 
-import WrappedPage from './pages/WrappedPage';
 import HabitsPage from './pages/HabitsPage';
 import TimeMachinePage from './pages/TimeMachinePage';
 import StorageRecyclePage from './pages/StorageRecyclePage';
@@ -149,17 +146,20 @@ export default function App() {
               <Route path="voice-notes" element={<Navigate to="/app/memories?tab=voice" replace />} />
               <Route path="memory-jar" element={<Navigate to="/app/memories?tab=jar" replace />} />
               <Route path="on-this-day" element={<Navigate to="/app/memories?tab=on-this-day" replace />} />
-              <Route path="timelines" element={<Navigate to="/app/memories?tab=timeline" replace />} />
+              <Route path="timelines" element={<Navigate to="/app/memories?tab=gallery" replace />} />
 
               <Route path="books" element={<Navigate to="/app/life?tab=reading" replace />} />
               <Route path="media" element={<Navigate to="/app/life?tab=media" replace />} />
               <Route path="chapters" element={<Navigate to="/app/life?tab=chapters" replace />} />
               <Route path="milestones" element={<Navigate to="/app/life?tab=milestones" replace />} />
-              <Route path="bucket-list" element={<Navigate to="/app/life?tab=bucket" replace />} />
+              <Route path="soundtrack" element={<Navigate to="/app/life?tab=soundtrack" replace />} />
+              <Route path="bucket-list" element={<Navigate to="/app/life?tab=chapters" replace />} />
               <Route path="vision-board" element={<Navigate to="/app/life?tab=vision-board" replace />} />
 
-              <Route path="favorites" element={<Navigate to="/app/collections?tab=little-things" replace />} />
-              <Route path="soundtrack" element={<Navigate to="/app/collections?tab=soundtrack" replace />} />
+              <Route path="favorites" element={<Navigate to="/app/collections?tab=favorites" replace />} />
+              <Route path="yearbooks" element={<Navigate to="/app/collections?tab=yearbook" replace />} />
+              <Route path="wrapped" element={<Navigate to="/app/collections?tab=wrapped" replace />} />
+              <Route path="calendar" element={<Navigate to="/app/collections?tab=calendar" replace />} />
 
               <Route path="inbox" element={<Navigate to="/app/letters?tab=received" replace />} />
               <Route path="time-capsule" element={<Navigate to="/app/letters?tab=future-me" replace />} />
@@ -168,8 +168,6 @@ export default function App() {
 
               {/* Companion Utilities & Profile */}
               <Route path="recaps" element={<RecapsPage />} />
-              <Route path="yearbooks" element={<YearbooksPage />} />
-              <Route path="calendar" element={<CalendarPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="settings" element={<ProfileSettingsPage />} />
               <Route path="profile" element={<Navigate to="/app/settings" replace />} />
@@ -180,7 +178,6 @@ export default function App() {
               <Route path="following" element={<ConnectionsPage />} />
               <Route path="privacy-settings" element={<PrivacySettingsPage />} />
               <Route path="search" element={<SearchPage />} />
-              <Route path="wrapped" element={<WrappedPage />} />
               <Route path="habits" element={<HabitsPage />} />
               <Route path="time-machine" element={<TimeMachinePage />} />
               <Route path="storage" element={<StorageRecyclePage />} />

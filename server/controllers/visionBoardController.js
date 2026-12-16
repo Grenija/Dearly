@@ -1,5 +1,6 @@
 const VisionBoard = require('../models/VisionBoard');
 const { AppError, asyncHandler } = require('../utils/errors');
+const { resolveDefaultVisibility } = require('../utils/privacy');
 const { uploadBuffer, deleteMedia } = require('../services/storageService');
 
 exports.getBoards = asyncHandler(async (req, res) => {
@@ -19,6 +20,7 @@ exports.createBoard = asyncHandler(async (req, res) => {
     year: Number(year) || new Date().getFullYear(),
     background: background || 'blush-linen',
     items: Array.isArray(items) ? items : [],
+    visibility: resolveDefaultVisibility(req.user, req.body.visibility),
   });
   res.status(201).json({ success: true, board });
 });

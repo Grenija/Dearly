@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { BookOpen, Film, Heart, Music, Sparkles } from 'lucide-react';
+import { BookHeart, BookOpen, CalendarDays, Film, Heart, Sparkles } from 'lucide-react';
 import api, { resolveMediaUrl } from '../services/api';
-import LittleThingsPage from './LittleThingsPage';
-import SoundtrackPage from './SoundtrackPage';
+import YearbooksPage from './YearbooksPage';
+import WrappedPage from './WrappedPage';
+import CalendarPage from './CalendarPage';
 import { EmptyState, LoadingState } from '../components/UI';
 
 const TABS = [
-  { id: 'little-things', label: 'Little Things I Love', icon: Heart },
-  { id: 'soundtrack', label: 'Soundtrack of My Life', icon: Music },
-  { id: 'favorites', label: 'Saved Favorites', icon: Sparkles },
+  { id: 'yearbook', label: 'Yearbook', icon: BookHeart },
+  { id: 'wrapped', label: 'Wrapped', icon: Sparkles },
+  { id: 'calendar', label: 'Calendar', icon: CalendarDays },
+  { id: 'favorites', label: 'Saved Favorites', icon: Heart },
 ];
 
 export default function MyCollectionsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const requested = searchParams.get('tab') || 'little-things';
-  const activeTab = TABS.some((t) => t.id === requested) ? requested : 'little-things';
+  const requested = searchParams.get('tab') || 'yearbook';
+  const activeTab = TABS.some((t) => t.id === requested) ? requested : 'yearbook';
 
   const [favLoading, setFavLoading] = useState(false);
   const [favorites, setFavorites] = useState({ journals: [], memories: [], books: [], media: [] });
@@ -59,7 +61,7 @@ export default function MyCollectionsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="dearly-card p-3 sm:p-4 flex items-center gap-1.5 overflow-x-auto">
+      <div className="dearly-card p-3 sm:p-4 flex items-center gap-1.5 overflow-x-auto print:hidden">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -81,14 +83,15 @@ export default function MyCollectionsPage() {
         })}
       </div>
 
-      {activeTab === 'little-things' && <LittleThingsPage />}
-      {activeTab === 'soundtrack' && <SoundtrackPage />}
+      {activeTab === 'yearbook' && <YearbooksPage />}
+      {activeTab === 'wrapped' && <WrappedPage />}
+      {activeTab === 'calendar' && <CalendarPage />}
       {activeTab === 'favorites' && (
         <div className="space-y-6">
           <div>
             <h1 className="font-serif text-3xl text-cocoa">Saved Favorites</h1>
             <p className="text-sm text-muted">
-              A gentle shelf gathering the journal entries, snapshots, books, and films closest to your heart.
+              A gentle shelf gathering the journal entries, photographs, books, and films closest to your heart.
             </p>
           </div>
           {favLoading ? (
@@ -96,16 +99,16 @@ export default function MyCollectionsPage() {
           ) : !hasAnyFav ? (
             <EmptyState
               title="No favorited memories yet"
-              description="Tap the heart icon on your diary entries, gallery photos, or top-rated books and films to see them gathered here."
+              description="Tap the heart icon on your diary entries, Memory Gallery photos, or top-rated books and films to see them gathered here."
             />
           ) : (
             <div className="space-y-6">
               {favorites.memories.length > 0 && (
                 <section className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <h2 className="font-serif text-xl text-cocoa">Favorite Photographs & Videos</h2>
+                    <h2 className="font-serif text-xl text-cocoa">Favorite Photographs &amp; Videos</h2>
                     <Link to="/app/memories?tab=gallery" className="text-xs text-dusty hover:underline">
-                      Open Gallery →
+                      Open Memory Gallery →
                     </Link>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -167,7 +170,7 @@ export default function MyCollectionsPage() {
                   <div className="dearly-card p-5 space-y-3">
                     <div className="flex items-center justify-between">
                       <h2 className="font-serif text-lg text-cocoa flex items-center gap-2">
-                        <Film className="w-4 h-4 text-dusty" /> Favorite Films & Series
+                        <Film className="w-4 h-4 text-dusty" /> Favorite Films &amp; Series
                       </h2>
                       <Link to="/app/life?tab=media" className="text-xs text-dusty hover:underline">
                         Open Tracker →

@@ -1,6 +1,7 @@
 const Book = require('../models/Book');
 const { AppError, asyncHandler } = require('../utils/errors');
 const { uploadBuffer, deleteMedia } = require('../services/storageService');
+const { resolveDefaultVisibility } = require('../utils/privacy');
 
 function parseQuotes(value) {
   if (!value) return [];
@@ -207,6 +208,7 @@ exports.createBook = asyncHandler(async (req, res) => {
     favoriteQuotes: plainQuotes.length > 0 ? plainQuotes : resolvedQuoted.map((q) => q.text),
     quotedItems: resolvedQuoted,
     notes: notes || '',
+    visibility: resolveDefaultVisibility(req.user, req.body.visibility),
   });
 
   res.status(201).json({ success: true, book });

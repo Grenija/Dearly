@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import {
   Calendar,
+  Camera,
   FolderPlus,
   Grid,
   Heart,
@@ -22,12 +23,15 @@ import {
   X,
 } from 'lucide-react';
 import api, { resolveMediaUrl } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { EmptyState, LoadingState, Modal } from '../components/UI';
+import CameraCaptureModal from '../components/CameraCaptureModal';
 import VisibilitySelector, { VisibilityBadge } from '../components/VisibilitySelector';
 
 export default function GalleryPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
   const { showToast } = useToast();
 
   const [memories, setMemories] = useState([]);
@@ -45,12 +49,15 @@ export default function GalleryPage() {
   });
 
   const [uploadOpen, setUploadOpen] = useState(searchParams.get('upload') === '1');
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [albumModalOpen, setAlbumModalOpen] = useState(false);
   const [viewerItem, setViewerItem] = useState(null);
   const [editingMemory, setEditingMemory] = useState(null);
   const [slideshowOpen, setSlideshowOpen] = useState(false);
   const [slideIndex, setSlideIndex] = useState(0);
   const [saving, setSaving] = useState(false);
+
+  const defaultMemoryVisibility = user?.preferences?.defaultVisibility === 'public' ? 'public' : 'only_me';
 
   const [uploadForm, setUploadForm] = useState({
     title: '',
@@ -64,11 +71,30 @@ export default function GalleryPage() {
     comparisonLabel: '',
     tags: '',
     isFavorite: false,
-    visibility: 'only_me',
+    visibility: defaultMemoryVisibility,
     allowedUsernames: '',
   });
   const [uploadFiles, setUploadFiles] = useState([]);
+  const [uploadPreviews, setUploadPreviews] = useState([]);
   const [albumForm, setAlbumForm] = useState({ title: '', description: '' });
+
+  useEffect(() => {
+    if (!uploadOpen) {
+      setUploadForm((f) => ({ ...f, visibility: defaultMemoryVisibility }));
+    }
+  }, [defaultMemoryVisibility, uploadOpen]);
+
+  useEffect(() => {
+    const next = uploadFiles.map((file) => ({
+      name: file.name || 'capture.jpg',
+      type: file.type || 'image/jpeg',
+      url: URL.createObjectURL(file),
+    }));
+    setUploadPreviews(next);
+    return () => {
+      next.forEach((p) => URL.revokeObjectURL(p.url));
+    };
+  }, [uploadFiles]);
 
   const loadData = useCallback(
     async (page = 1) => {
@@ -169,6 +195,8 @@ export default function GalleryPage() {
         comparisonLabel: '',
         tags: '',
         isFavorite: false,
+        visibility: defaultMemoryVisibility,
+        allowedUsernames: '',
       });
       loadData(1);
     } catch (err) {
@@ -272,6 +300,16 @@ export default function GalleryPage() {
           </button>
           <button type="button" onClick={() => setAlbumModalOpen(true)} className="dearly-btn-soft text-xs">
             <FolderPlus className="w-3.5 h-3.5 text-dusty" /> New Album
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setUploadOpen(true);
+              setCameraOpen(true);
+            }}
+            className="dearly-btn-soft text-xs"
+          >
+            <Camera className="w-3.5 h-3.5 text-dusty" /> Take Photo
           </button>
           <button type="button" onClick={() => setUploadOpen(true)} className="dearly-btn-primary text-xs">
             <Plus className="w-4 h-4" /> Upload
@@ -634,23 +672,71 @@ export default function GalleryPage() {
           setSearchParams({});
         }}
         title="Add to Memory Gallery"
-        subtitle="Upload photos or videos, tag locations, or add optional coordinates for your Memory Map."
+        subtitle="Upload photos or videos, take a photo with your camera, or tag locations and albums."
       >
         <form onSubmit={handleUploadSubmit} className="space-y-4">
-          <label className="block rounded-2xl border-2 border-dashed border-roseSoft p-6 text-center cursor-pointer bg-cream/60 hover:bg-blush/20 transition">
-            <ImageIcon className="w-8 h-8 text-dusty mx-auto mb-2" />
-            <p className="text-sm font-medium text-cocoa">Select photos or videos</p>
-            <p className="text-xs text-muted mt-1">
-              {uploadFiles.length > 0 ? `${uploadFiles.length} file(s) selected` : 'JPG, PNG, WEBP, MP4, WEBM'}
-            </p>
-            <input
-              type="file"
-              multiple
-              accept="image/*,video/*"
-              onChange={(e) => setUploadFiles(Array.from(e.target.files || []))}
-              className="hidden"
-            />
-          </label>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <label className="block rounded-2xl border-2 border-dashed border-roseSoft p-5 text-center cursor-pointer bg-cream/60 hover:bg-blush/20 transition">
+              <ImageIcon className="w-7 h-7 text-dusty mx-auto mb-1.5" />
+              <p className="text-sm font-medium text-cocoa">Choose Photos or Videos</p>
+              <p className="text-[11px] text-muted mt-1">Select from gallery or device</p>
+              <input
+                type="file"
+                multiple
+                accept="image/*,video/*"
+                onChange={(e) => {
+                  const chosen = Array.from(e.target.files || []);
+                  if (chosen.length > 0) {
+                    setUploadFiles((prev) => [...prev, ...chosen]);
+                  }
+                  e.target.value = '';
+                }}
+                className="hidden"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => setCameraOpen(true)}
+              className="rounded-2xl border-2 border-dashed border-roseSoft p-5 text-center bg-cream/60 hover:bg-blush/20 transition flex flex-col items-center justify-center"
+            >
+              <Camera className="w-7 h-7 text-dusty mx-auto mb-1.5" />
+              <p className="text-sm font-medium text-cocoa">Take Photo with Camera</p>
+              <p className="text-[11px] text-muted mt-1">Live camera preview & instant snap</p>
+            </button>
+          </div>
+          {uploadPreviews.length > 0 && (
+            <div className="rounded-2xl bg-cream/70 border border-roseSoft/50 p-3 space-y-2">
+              <div className="flex items-center justify-between text-xs text-cocoa">
+                <span className="font-medium">{uploadPreviews.length} item(s) ready to save</span>
+                <button
+                  type="button"
+                  onClick={() => setUploadFiles([])}
+                  className="text-muted hover:text-dusty underline"
+                >
+                  Clear all
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {uploadPreviews.map((p, idx) => (
+                  <div key={`${p.name}-${idx}`} className="relative w-16 h-16 rounded-xl overflow-hidden border border-roseSoft/60 bg-ivory">
+                    {p.type.startsWith('video/') ? (
+                      <div className="w-full h-full flex items-center justify-center text-muted text-[10px]">Video</div>
+                    ) : (
+                      <img src={p.url} alt={p.name} className="w-full h-full object-cover" />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setUploadFiles((prev) => prev.filter((_, i) => i !== idx))}
+                      className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-cocoa/80 text-cream flex items-center justify-center text-[10px]"
+                      aria-label={`Remove ${p.name}`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           <input
             type="text"
             value={uploadForm.title}
@@ -843,6 +929,16 @@ export default function GalleryPage() {
           </div>
         </form>
       </Modal>
+
+      <CameraCaptureModal
+        open={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onCapture={(file) => {
+          setUploadFiles((prev) => [...prev, file]);
+          setUploadOpen(true);
+          showToast('Photo captured! Fill details or click Save Memories ♡');
+        }}
+      />
     </div>
   );
 }

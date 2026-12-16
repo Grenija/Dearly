@@ -45,10 +45,8 @@ export default function LumiChatWindow({
   input,
   setInput,
   sending,
-  welcomeSkipped,
-  onSkipWelcome,
+  proactiveGreeting,
   onOpenOnboarding,
-  onDismissTip,
   stagedAttachments,
   uploadingFiles,
   uploadProgress,
@@ -88,14 +86,6 @@ export default function LumiChatWindow({
   onSettingsUpdated,
   onNavigate,
 }) {
-  const contextual = guideMeta.contextual;
-  const dismissedTips = guideMeta.onboarding?.dismissedTips || [];
-  const showContextTip = contextual && !dismissedTips.includes(contextual.tipKey);
-  const remainingOnboarding =
-    guideMeta.onboarding && !guideMeta.onboarding.dismissedPermanent
-      ? Math.max(0, (guideMeta.onboarding.totalCount || 7) - (guideMeta.onboarding.completedCount || 0))
-      : 0;
-
   return (
     <motion.div
       initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 18, scale: 0.96 }}
@@ -310,45 +300,6 @@ export default function LumiChatWindow({
 
           {activeTab === 'chat' && (
             <>
-              {!aiProviderConfigured && (
-                <div className="px-3.5 py-1.5 bg-blush/30 border-b border-roseSoft/25 text-[11px] text-cocoa/85">
-                  Dearly Guided Mode active — set `OPENAI_API_KEY` or `GEMINI_API_KEY` on the server for open-ended LLM conversation. Saving memories & feature guides work live.
-                </div>
-              )}
-
-              {showContextTip && (
-                <div className="px-3.5 py-2 bg-ivory/90 border-b border-roseSoft/30 flex items-start justify-between gap-2 text-xs">
-                  <div className="min-w-0">
-                    <span className="font-semibold text-cocoa">{contextual.title}: </span>
-                    <span className="text-muted">{contextual.text}</span>
-                    {contextual.suggestedPrompt && (
-                      <button
-                        type="button"
-                        onClick={() => onSendQuestion(contextual.suggestedPrompt)}
-                        className="ml-1.5 text-dusty font-medium hover:underline"
-                      >
-                        Ask Lumi →
-                      </button>
-                    )}
-                  </div>
-                  <button type="button" onClick={() => onDismissTip(contextual.tipKey)} className="shrink-0 text-muted p-0.5">
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-
-              {remainingOnboarding > 0 && onOpenOnboarding && (
-                <div className="px-3.5 py-1.5 bg-blush/25 border-b border-roseSoft/25 flex items-center justify-between text-[11px] text-cocoa">
-                  <span>
-                    Journey progress: <strong>{guideMeta.onboarding.completedCount}</strong> of{' '}
-                    <strong>{guideMeta.onboarding.totalCount}</strong>
-                  </span>
-                  <button type="button" onClick={onOpenOnboarding} className="text-dusty font-semibold hover:underline">
-                    Checklist
-                  </button>
-                </div>
-              )}
-
               <LumiMessageList
                 scrollRef={scrollRef}
                 messages={messages}
@@ -356,12 +307,8 @@ export default function LumiChatWindow({
                 personality={lumiConfig.personality}
                 reducedMotion={reducedMotion}
                 sending={sending}
-                welcomeSkipped={welcomeSkipped}
-                starterPrompts={guideMeta.starterPrompts}
+                proactiveGreeting={proactiveGreeting}
                 lastFailedPayload={lastFailedPayload}
-                onSkipWelcome={onSkipWelcome}
-                onOpenExplore={() => setActiveTab('explore')}
-                onFocusInput={() => inputRef.current?.focus()}
                 onNavigate={onNavigate}
                 onSendQuestion={onSendQuestion}
                 onPrepareDestination={onPrepareDestination}

@@ -1,5 +1,6 @@
 const Soundtrack = require('../models/Soundtrack');
 const { AppError, asyncHandler } = require('../utils/errors');
+const { resolveDefaultVisibility } = require('../utils/privacy');
 
 exports.getSongs = asyncHandler(async (req, res) => {
   const { playlistName, q } = req.query;
@@ -44,6 +45,7 @@ exports.createSong = asyncHandler(async (req, res) => {
     journalEntry: journalEntry || null,
     memoryDate: memoryDate ? new Date(memoryDate) : new Date(),
     notes: notes || '',
+    visibility: resolveDefaultVisibility(req.user, req.body.visibility),
   });
 
   res.status(201).json({ success: true, song });
